@@ -22,6 +22,7 @@ import { FormNotice } from '../../components/common/FormNotice';
 import { PageLoader } from '../../components/common/PageLoader';
 import { ReportTypeBadge } from '../../components/common/ReportTypeBadge';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { SaveButton } from '../../components/reports/SaveButton';
 import { RequestMessageDialog } from '../../components/communication/RequestMessageDialog';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
@@ -253,6 +254,12 @@ export function ReportDetailPage() {
 
           {isOwner && !canManage ? (
             <FormNotice tone="info">This report is locked because it is no longer open, so it cannot be edited or deleted.</FormNotice>
+          ) : null}
+
+          {!isOwner && user ? (
+            <div className={styles.actions}>
+              <SaveButton reportId={report.id} userId={user.id} />
+            </div>
           ) : null}
 
           {canBeClaimed ? (

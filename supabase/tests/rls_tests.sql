@@ -1160,6 +1160,67 @@ begin
 end $$;
 
 -- ===================================================================================
+-- 5e. Saved reports and feedback issues (Phase 8, part 2)
+-- ===================================================================================
+do $$
+declare alice uuid := t.u('2024001'); bob uuid := t.u('2024002'); carol uuid := t.u('2024003'); adm uuid := t.u('2024005');
+        rep uuid := '00000000-0000-0000-0000-0000000e8001'; hid uuid := '00000000-0000-0000-0000-0000000e8002';
+        v_claim uuid;
+begin
+  delete from public.notifications; delete from public.claims; delete from public.watchlist;
+  perform t.mkreport(rep, alice, 'found', 'electronics');
+  perform t.mkreport(hid, alice, 'found', 'electronics');
+  update public.reports set is_hidden = true where id = hid;
+
+  perform t.as_user(bob);
+  perform t.works('saved: a user can save a visible report', format($q$insert into public.watchlist (user_id, report_id) values (auth.uid(), %L)$q$, rep));
+  perform t.err('saved: the same report cannot be saved twice', format($q$insert into public.watchlist (user_id, report_id) values (auth.uid(), %L)$q$, rep), '23505');
+  perform t.err('saved: a hidden report cannot be saved', format($q$insert into public.watchlist (user_id, report_id) values (auth.uid(), %L)$q$, hid), '42501');
+  perform t.back();
+  perform t.as_user(carol);
+  perform t.works('saved: another user saves it too', format($q$insert into public.watchlist (user_id, report_id) values (auth.uid(), %L)$q$, rep));
+  perform t.back();
+  update public.profile_private set status = 'suspended' where id = carol;
+
+  update public.reports set status = 'claimed' where id = rep;
+  perform t.ok('saved: the saver is told when the status changes',
+    (select count(*) from public.notifications where user_id = bob and type = 'watched_status' and link = '/reports/' || rep) = 1);
+  perform t.ok('saved: the notice names the item and the new state',
+    (select body from public.notifications where user_id = bob and type = 'watched_status') like '% is now being claimed.');
+  perform t.ok('saved: the reporter gets no saver notice', (select count(*) from public.notifications where user_id = alice and type = 'watched_status') = 0);
+  perform t.ok('saved: a suspended account gets no notice', (select count(*) from public.notifications where user_id = carol and type = 'watched_status') = 0);
+  perform t.ok('saved: no email is queued for these notices', (select count(*) from public.email_outbox o join public.notifications n on n.id = o.notification_id where n.type = 'watched_status') = 0);
+  update public.reports set title = title || ' edited' where id = rep;
+  perform t.ok('saved: an edit that keeps the status sends nothing more', (select count(*) from public.notifications where user_id = bob and type = 'watched_status') = 1);
+  update public.profile_private set status = 'active' where id = carol;
+
+  perform t.as_user(bob);
+  perform t.ok('saved: can read only their own saved list', t.rows('select 1 from public.watchlist') = 1);
+  perform t.ok('saved: can remove a saved report', t.affected(format($q$delete from public.watchlist where report_id = %L$q$, rep)) = 1);
+  perform t.back();
+
+  -- Feedback issue types and the admin summary
+  update public.reports set status = 'open' where id = rep;
+  insert into public.claims (report_id, claimant_id, explanation) values (rep, bob, 'It is mine, green case with a crack.') returning id into v_claim;
+  update public.claims set status = 'completed' where id = v_claim;
+  perform t.as_user(bob);
+  perform t.err('feedback: an unknown issue type is refused', format($q$insert into public.feedback (claim_id, user_id, rating, issue) values (%L, auth.uid(), 2, 'rude')$q$, v_claim), '23514');
+  perform t.works('feedback: a known issue type is accepted', format($q$insert into public.feedback (claim_id, user_id, rating, issue, comment) values (%L, auth.uid(), 2, 'slow_response', 'Took a week')$q$, v_claim));
+  perform t.err('feedback: the summary is for administrators only', 'select public.admin_feedback_summary()', '42501');
+  perform t.back();
+  perform t.as_user(adm);
+  perform t.ok('feedback: summary counts and averages',
+    (public.admin_feedback_summary() ->> 'total')::int = 1 and (public.admin_feedback_summary() ->> 'average')::numeric = 2.0
+    and (public.admin_feedback_summary() -> 'by_issue' ->> 'slow_response')::int = 1);
+  perform t.back();
+  perform t.as_anon();
+  perform t.err('feedback: visitors cannot see the summary', 'select public.admin_feedback_summary()', '42501');
+  perform t.back();
+
+  delete from public.feedback; delete from public.claims; delete from public.reports where id in (rep, hid); delete from public.notifications; delete from public.watchlist;
+end $$;
+
+-- ===================================================================================
 -- 6. Notifications, logs, watchlist
 -- ===================================================================================
 do $$
@@ -1336,7 +1397,7 @@ begin
        'admin_remove_community_message', 'search_reports',
        'admin_dashboard_stats', 'admin_analytics', 'admin_list_users', 'admin_mark_duplicate',
        'admin_set_error_resolution', 'log_client_error',
-       'get_my_handover_code', 'admin_lookup_handover', 'admin_confirm_handover');
+       'get_my_handover_code', 'admin_lookup_handover', 'admin_confirm_handover', 'admin_feedback_summary');
   perform t.ok('structure: signed-in users can run only the approved functions (extra: ' || coalesce(v_missing, 'none') || ')', v_missing is null);
 
   perform t.ok('structure: no signed-in user can delete rows from a log table',

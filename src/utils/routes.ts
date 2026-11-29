@@ -20,6 +20,8 @@ export const ROUTES = {
   adminErrors: '/admin/errors',
   adminAnalytics: '/admin/analytics',
   adminHandover: '/admin/handover',
+  adminFeedback: '/admin/feedback',
+  saved: '/saved',
   notifications: '/notifications',
   messages: '/messages',
   community: '/community',

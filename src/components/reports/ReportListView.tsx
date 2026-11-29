@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
-import { PackageCheck, PackageSearch, SearchX } from 'lucide-react';
+import { Bookmark, PackageCheck, PackageSearch, SearchX } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
 import { useSearchFilters } from '../../hooks/useSearchFilters';
 import { searchReports } from '../../services/reportService';
-import { reportRoutes } from '../../utils/routes';
+import { reportRoutes, ROUTES } from '../../utils/routes';
 import { Button } from '../common/Button';
 import { ButtonLink } from '../common/ButtonLink';
 import { EmptyState } from '../common/EmptyState';
@@ -54,6 +54,11 @@ export function ReportListView({ eyebrow, title, lead, mine = false, emptyTitle,
           <ButtonLink to={reportRoutes.newReport('lost')} leadingIcon={SearchX}>
             Report lost item
           </ButtonLink>
+          {mine ? (
+            <ButtonLink to={ROUTES.saved} variant="ghost" leadingIcon={Bookmark}>
+              Saved items
+            </ButtonLink>
+          ) : null}
           <ButtonLink to={reportRoutes.newReport('found')} variant="secondary" leadingIcon={PackageCheck}>
             Report found item
           </ButtonLink>

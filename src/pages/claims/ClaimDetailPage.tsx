@@ -1,3 +1,4 @@
+import { FeedbackCard } from '../../components/claims/FeedbackCard';
 import { HandoverQr } from '../../components/claims/HandoverQr';
 import { useCallback, useState } from 'react';
 import { ArrowLeft, Ban, BadgeCheck, CircleHelp, ClipboardCheck, PackageCheck, Play, Send, XCircle } from 'lucide-react';
@@ -44,6 +45,7 @@ function ClaimView({ mode }: { mode: 'claimant' | 'admin' }) {
   const { id = '' } = useParams();
   const location = useLocation();
   const asAdmin = mode === 'admin';
+  const { user } = useAuth();
 
   const load = useCallback(() => getClaim(id, { asAdmin }), [id, asAdmin]);
   const { result, reload } = useResource(load);
@@ -113,6 +115,8 @@ function ClaimView({ mode }: { mode: 'claimant' | 'admin' }) {
             </h3>
             <EvidenceList files={detail.evidence} />
           </section>
+
+          {!asAdmin && claim.status === 'completed' && user ? <FeedbackCard claimId={claim.id} userId={user.id} /> : null}
 
           {!asAdmin && claim.status === 'approved' ? <HandoverQr claimId={claim.id} /> : null}
 

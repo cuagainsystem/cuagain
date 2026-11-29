@@ -28,6 +28,7 @@ const ClaimDetailPage = lazy(() => import('./pages/claims/ClaimDetailPage').then
 const AdminClaimDetailPage = lazy(() => import('./pages/claims/ClaimDetailPage').then((m) => ({ default: m.AdminClaimDetailPage })));
 const MyClaimsPage = lazy(() => import('./pages/claims/MyClaimsPage').then((m) => ({ default: m.MyClaimsPage })));
 const AdminClaimsPage = lazy(() => import('./pages/admin/AdminClaimsPage').then((m) => ({ default: m.AdminClaimsPage })));
+const SavedPage = lazy(() => import('./pages/saved/SavedPage').then((m) => ({ default: m.SavedPage })));
 const MyReportsPage = lazy(() => import('./pages/reports/MyReportsPage').then((m) => ({ default: m.MyReportsPage })));
 const NewReportPage = lazy(() => import('./pages/reports/ReportFormPage').then((m) => ({ default: m.NewReportPage })));
 const EditReportPage = lazy(() => import('./pages/reports/ReportFormPage').then((m) => ({ default: m.EditReportPage })));
@@ -45,6 +46,7 @@ const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage').then((m
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })));
 const AdminLogsPage = lazy(() => import('./pages/admin/AdminLogsPage').then((m) => ({ default: m.AdminLogsPage })));
 const AdminErrorsPage = lazy(() => import('./pages/admin/AdminErrorsPage').then((m) => ({ default: m.AdminErrorsPage })));
+const AdminFeedbackPage = lazy(() => import('./pages/admin/AdminFeedbackPage').then((m) => ({ default: m.AdminFeedbackPage })));
 const AdminHandoverPage = lazy(() => import('./pages/admin/AdminHandoverPage').then((m) => ({ default: m.AdminHandoverPage })));
 const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })));
 const DesignSystemPage = lazy(() =>
@@ -74,6 +76,7 @@ export default function App() {
           <Route path={ROUTES.portal} element={<PortalPage />} />
           <Route path={ROUTES.reports} element={<BrowsePage />} />
           <Route path={ROUTES.myReports} element={<MyReportsPage />} />
+          <Route path={ROUTES.saved} element={<SavedPage />} />
           <Route path="/reports/new/:type" element={<NewReportPage />} />
           <Route path="/reports/:id/edit" element={<EditReportPage />} />
           <Route path="/reports/:id/claim" element={<ClaimFormPage />} />
@@ -95,6 +98,7 @@ export default function App() {
               <Route path={ROUTES.adminLogs} element={<AdminLogsPage />} />
               <Route path={ROUTES.adminErrors} element={<AdminErrorsPage />} />
               <Route path={ROUTES.adminAnalytics} element={<AdminAnalyticsPage />} />
+              <Route path={ROUTES.adminFeedback} element={<AdminFeedbackPage />} />
               <Route path={ROUTES.adminHandover} element={<AdminHandoverPage />} />
               <Route path={`${ROUTES.adminHandover}/:code`} element={<AdminHandoverPage />} />
             </Route>

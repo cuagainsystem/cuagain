@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { BarChart3, Bug, FileText, Flag, History, LayoutDashboard, Users, ClipboardCheck, QrCode } from 'lucide-react';
+import { BarChart3, Bug, FileText, Flag, History, LayoutDashboard, Users, ClipboardCheck, QrCode, MessageSquareText } from 'lucide-react';
 import { ROUTES } from '../../utils/routes';
 import styles from './Admin.module.css';
 
@@ -9,6 +9,7 @@ const ITEMS = [
   { to: ROUTES.adminReports, label: 'Reports', icon: FileText },
   { to: ROUTES.adminClaims, label: 'Claims', icon: ClipboardCheck },
   { to: ROUTES.adminHandover, label: 'Handover', icon: QrCode },
+  { to: ROUTES.adminFeedback, label: 'Feedback', icon: MessageSquareText },
   { to: ROUTES.adminAbuse, label: 'Abuse', icon: Flag },
   { to: ROUTES.adminLogs, label: 'Activity', icon: History },
   { to: ROUTES.adminErrors, label: 'Errors', icon: Bug },

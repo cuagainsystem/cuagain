@@ -421,7 +421,22 @@ Left for later: search by photo (Phase 8).
 
 Try on your real project: file a report with a campus place; as a second account claim it; as admin approve; open the claim as the owner, scan the QR with a phone, sign in as another admin, confirm.
 
-Still to build in Phase 8: watchlist and feedback, and CLIP photo matching.
+Still to build in Phase 8: CLIP photo matching.
+
+## Phase 8, part 2: saved reports and feedback
+
+**Saved reports.** On any report that is not yours, **Save this report** adds it to your **Saved items** (open My reports, then Saved items). When a saved report changes status (for example it becomes claimed or is returned), you get an in-app notice that links to it. These notices are not emailed. You cannot save a hidden report, and a suspended account gets no notices.
+
+**Feedback.** After a handover is complete, the owner sees a "How did it go?" card on the claim: a 1 to 5 star rating, an optional issue type and an optional comment, once per claim. Only administrators can read it. **Admin, Feedback** shows the number of responses, the average rating, the ratings spread and a "Recurring issues" chart, with a filter for low ratings (1 to 2) and a link to each claim.
+
+| Item | Status |
+| --- | --- |
+| Save and unsave, Saved items page, status notices | Done |
+| Feedback form, admin summary and list | Done |
+| Automated checks | 22 new browser checks, 185 layout checks, 130, 90, 76, 65, 64, 26 earlier, 485 database checks, all passing against a simulated Supabase |
+| Works on your real project | **Not yet verified, and migration 14 must be applied first.** Run `supabase/migrations/20261129000014_watchlist_and_feedback.sql` in the Supabase SQL editor (it replaces one policy, adds a trigger, a column and a function) |
+
+Not done by design: watching a whole category (the table supports it, the screen does not). Still to build in Phase 8: CLIP photo matching.
 
 ## Before Phase 8
 
