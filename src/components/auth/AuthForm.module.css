@@ -91,3 +91,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Bigger touch area on phones and tablets, without moving the surrounding text. */
+@media (max-width: 768px), (pointer: coarse) {
+  .link,
+  .linkButton {
+    display: inline-block;
+    padding-block: 11px;
+    margin-block: -11px;
+  }
+}

@@ -969,6 +969,123 @@ begin
 end $$;
 
 -- ===================================================================================
+-- 5c. Administration and monitoring (Phase 7)
+-- ===================================================================================
+do $$
+declare alice uuid := t.u('2024001'); bob uuid := t.u('2024002'); adm uuid := t.u('2024005'); sup uuid := t.u('2024006');
+        f1 uuid := '00000000-0000-0000-0000-0000000f7001'; f2 uuid := '00000000-0000-0000-0000-0000000f7002';
+        v_stats jsonb; v_an jsonb; v_err uuid; v_claim uuid; v_n integer; i integer; v_base_recovered integer;
+begin
+  delete from public.error_logs; delete from public.notifications; delete from public.claims;
+
+  -- Dashboard and analytics are for administrators only
+  perform t.as_user(alice);
+  perform t.err('admin: students cannot open the dashboard numbers', 'select public.admin_dashboard_stats()', '42501');
+  perform t.err('admin: students cannot open analytics', 'select public.admin_analytics()', '42501');
+  perform t.err('admin: students cannot list accounts', 'select * from public.admin_list_users()', '42501');
+  perform t.err('admin: students cannot mark duplicates', format($q$select public.admin_mark_duplicate(%L, %L)$q$, f1, f2), '42501');
+  perform t.err('admin: students cannot change error records', format($q$select public.admin_set_error_resolution(%L, 'resolved')$q$, gen_random_uuid()), '42501');
+  perform t.back();
+  perform t.as_anon();
+  perform t.err('admin: visitors cannot open the dashboard numbers', 'select public.admin_dashboard_stats()', '42501');
+  perform t.back();
+
+  -- Fixtures: an old found report (unclaimed), a new one, a lost one, and a completed recovery
+  perform t.mkreport(f1, alice, 'found', 'electronics');
+  perform t.mkreport(f2, alice, 'found', 'accessories');
+  update public.reports set created_at = now() - interval '10 days' where id = f1;
+  perform t.mkreport('00000000-0000-0000-0000-0000000f7003', bob, 'lost', 'clothing');
+
+  perform t.as_user(adm);
+  v_stats := public.admin_dashboard_stats();
+  v_base_recovered := (v_stats ->> 'recovered_items')::int;
+  perform t.ok('stats: counts users', (v_stats ->> 'total_users')::int >= 6);
+  perform t.ok('stats: counts lost and found separately', (v_stats ->> 'lost_reports')::int >= 1 and (v_stats ->> 'found_reports')::int >= 2);
+  perform t.ok('stats: unclaimed over 5 days uses the report date', (v_stats ->> 'unclaimed_over_5_days')::int = 1);
+  perform t.ok('stats: found this month includes the new one', (v_stats ->> 'found_this_month')::int >= 1);
+  perform t.ok('stats: no claims yet', (v_stats ->> 'pending_claims')::int = 0);
+  perform t.back();
+
+  -- A claim that is pending, then completed 2 days after the report was posted
+  perform t.as_user(bob);
+  insert into public.claims (report_id, claimant_id, explanation) values (f1, bob, 'It is mine, it has my wallpaper.') returning id into v_claim;
+  perform t.back();
+  perform t.as_user(adm);
+  perform t.ok('stats: a new claim is pending', (public.admin_dashboard_stats() ->> 'pending_claims')::int = 1 and (public.admin_dashboard_stats() ->> 'claims_to_review')::int = 1);
+  perform t.ok('stats: a claimed report is no longer unclaimed', (public.admin_dashboard_stats() ->> 'unclaimed_over_5_days')::int = 0);
+  perform public.admin_review_claim(v_claim, 'approved', 'Come to the office tomorrow.');
+  perform public.admin_complete_claim(v_claim);
+  perform t.back();
+  update public.reports set created_at = now() - interval '3 days' where id = f1;
+  update public.claims set completed_at = now() - interval '1 day' where id = v_claim;
+  perform t.as_user(adm);
+  v_an := public.admin_analytics(8);
+  perform t.ok('analytics: 8 weekly buckets', jsonb_array_length(v_an -> 'weeks') = 8);
+  perform t.ok('analytics: one completed recovery', (v_an #>> '{recovery,completed}')::int = 1);
+  perform t.ok('analytics: average recovery is from the found report to completion (48 hours)', (v_an #>> '{recovery,average_hours}')::numeric between 47.9 and 48.1);
+  perform t.ok('analytics: category list is not empty', jsonb_array_length(v_an -> 'categories') >= 5);
+  perform t.ok('analytics: claim statuses are counted', (v_an #>> '{claims_by_status,completed}')::int = 1);
+  perform t.ok('analytics: week count is limited', jsonb_array_length(public.admin_analytics(1000) -> 'weeks') = 26 and jsonb_array_length(public.admin_analytics(0) -> 'weeks') = 4);
+  perform t.ok('stats: recovered items counted', (public.admin_dashboard_stats() ->> 'recovered_items')::int = v_base_recovered + 1);
+  perform t.back();
+
+  -- User list: search, filters, paging, no leaking to students
+  perform t.as_user(adm);
+  perform t.ok('users: lists everyone with private details', (select count(*) from public.admin_list_users()) >= 6 and (select bool_and(email like '%@%') from public.admin_list_users()));
+  perform t.ok('users: search by student id', (select count(*) from public.admin_list_users('2024002')) = 1);
+  perform t.ok('users: percent sign is not a wildcard', (select count(*) from public.admin_list_users('%')) = 0);
+  perform t.ok('users: filter by status', (select count(*) from public.admin_list_users(null, null, 'suspended')) = 0);
+  perform t.ok('users: counts reports and claims', (select report_count = (select count(*) from public.reports where reporter_id = alice) from public.admin_list_users('2024001')) and (select claim_count = 1 from public.admin_list_users('2024002')));
+  perform t.ok('users: paging reports the total', (select max(total_count) from public.admin_list_users(null, null, null, 2, 0)) >= 6 and (select count(*) from public.admin_list_users(null, null, null, 2, 0)) = 2);
+  perform t.err('users: bad type is refused', $q$select * from public.admin_list_users(null, 'wizard')$q$, '23514');
+  perform t.err('users: bad status is refused', $q$select * from public.admin_list_users(null, null, 'banned')$q$, '23514');
+  perform t.back();
+
+  -- Duplicates
+  perform t.as_user(adm);
+  perform t.err('duplicate: not of itself', format($q$select public.admin_mark_duplicate(%L, %L)$q$, f2, f2), '23514');
+  perform t.err('duplicate: original must exist', format($q$select public.admin_mark_duplicate(%L, %L)$q$, f2, gen_random_uuid()), 'P0002');
+  perform t.works('duplicate: admin hides a duplicate', format($q$select public.admin_mark_duplicate(%L, %L, 'Same bag')$q$, f2, f1));
+  perform t.back();
+  perform t.ok('duplicate: it is hidden with a note', (select is_hidden and moderation_note like 'Duplicate%Same bag' from public.reports where id = f2));
+  perform t.ok('duplicate: the reporter is told', (select count(*) from public.notifications where user_id = alice and type = 'report_duplicate' and link = '/reports/' || f1) = 1);
+  perform t.ok('duplicate: it is logged with the original', (select count(*) from public.activity_logs where action = 'report_marked_duplicate' and metadata ->> 'original' = f1::text) = 1);
+
+  -- Error logging: cleaning, counting repeats, caps, resolution
+  perform t.as_anon();
+  perform t.works('errors: a visitor can report a fault', $q$select public.log_client_error('ui.landing', 'error', 'Cannot read x for maria@g.cu.edu.ph with password=hunter2 and token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc', 'E1', '{"path":"/","status":"500","junk":"zzz"}')$q$);
+  perform t.back();
+  perform t.ok('errors: the message is cleaned', (select message not like '%maria%' and message not like '%hunter2%' and message not like '%eyJ%' and message like '%[email]%' and message like '%[token]%' and message like '%password=[hidden]%' from public.error_logs limit 1));
+  perform t.ok('errors: only safe context keys are kept', (select context ? 'path' and not (context ? 'junk') and (context ->> 'signed_in') = 'false' from public.error_logs limit 1));
+  perform t.as_user(alice);
+  perform t.works('errors: a signed-in user can report one too', $q$select public.log_client_error('weird source!!', 'banana', '', null)$q$);
+  perform t.ok('errors: students cannot read the error log', t.rows('select 1 from public.error_logs') = 0);
+  perform t.ok('errors: students cannot edit the error log', t.affected($q$update public.error_logs set resolution = 'resolved'$q$) = 0);
+  perform t.back();
+  perform t.ok('errors: odd source and severity are normalised', (select count(*) from public.error_logs where source = 'unknown' and severity = 'error' and message = 'Unknown error') = 1);
+  perform t.back();
+  perform t.as_user(alice);
+  perform public.log_client_error('weird source!!', 'error', '', null);
+  perform public.log_client_error('weird source!!', 'error', '', null);
+  perform t.back();
+  perform t.ok('errors: repeats are counted, not stored again', (select count(*) from public.error_logs where source = 'unknown') = 1 and (select (context ->> 'count')::int >= 3 from public.error_logs where source = 'unknown'));
+  perform t.as_user(adm);
+  select id into v_err from public.error_logs where source = 'unknown';
+  perform t.works('errors: admin marks it resolved', format($q$select public.admin_set_error_resolution(%L, 'resolved')$q$, v_err));
+  perform t.ok('errors: admin reads the log', t.rows('select 1 from public.error_logs') = 2);
+  perform t.back();
+  perform t.ok('errors: resolution time is recorded', (select resolved_at is not null and resolution = 'resolved' from public.error_logs where id = v_err));
+  perform t.ok('errors: the change is in the activity log', (select count(*) from public.activity_logs where action = 'error_status_changed' and target_id = v_err) = 1);
+  for i in 1..40 loop
+    perform public.log_client_error('flood.test', 'error', 'Distinct problem number ' || i, null);
+  end loop;
+  perform t.ok('errors: a flood is capped at 30 a minute', (select count(*) from public.error_logs where created_at > now() - interval '1 minute') <= 30);
+
+  delete from public.reports where id in (f1, f2, '00000000-0000-0000-0000-0000000f7003');
+  delete from public.error_logs; delete from public.notifications; delete from public.email_outbox;
+end $$;
+
+-- ===================================================================================
 -- 6. Notifications, logs, watchlist
 -- ===================================================================================
 do $$
@@ -1129,7 +1246,8 @@ begin
 
   perform t.ok('structure: anonymous visitors cannot run any function',
     (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')) = 0);
+      where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+        and p.proname <> 'log_client_error') = 0);
 
   select string_agg(p.proname, ', ' order by p.proname) into v_missing
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -1141,7 +1259,9 @@ begin
        'cancel_my_claim', 'resubmit_my_claim', 'admin_review_claim', 'admin_complete_claim',
        'report_has_live_claims', 'list_my_conversations', 'report_abuse', 'admin_resolve_abuse_report',
        'is_conversation_member', 'respond_to_message_request',
-       'admin_remove_community_message', 'search_reports');
+       'admin_remove_community_message', 'search_reports',
+       'admin_dashboard_stats', 'admin_analytics', 'admin_list_users', 'admin_mark_duplicate',
+       'admin_set_error_resolution', 'log_client_error');
   perform t.ok('structure: signed-in users can run only the approved functions (extra: ' || coalesce(v_missing, 'none') || ')', v_missing is null);
 
   perform t.ok('structure: no signed-in user can delete rows from a log table',

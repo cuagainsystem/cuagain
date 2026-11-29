@@ -358,7 +358,7 @@ Migrations 10 (`communication`) and 11 (`email_worker`) are applied to your Supa
 | Notifications inbox, bell with count, email preferences | Done |
 | Email through Brevo with in-app record and retry | Code written; **not deployed or tested with real email** |
 | Realtime updates | Built with a 6 to 30 second polling fallback; **not tested against the real project** |
-| Automated checks | 64 browser checks (Phase 6), 90, 130, 76 (earlier phases), 396 database checks, all passing against a simulated Supabase |
+| Automated checks | 64 browser checks (Phase 6), 90, 130, 76 (earlier phases), 443 database checks, all passing against a simulated Supabase |
 | Works end to end on your real project | **Not yet verified.** See the checklist below |
 
 Try on your real project (two accounts):
@@ -369,9 +369,44 @@ Try on your real project (two accounts):
 4. Post in Community from both accounts; as administrator remove a message.
 5. After the Brevo steps: submit a report and check the email arrives.
 
-Left for later: the full administrator dashboard (Phase 7), search by photo (Phase 8), typing indicators and read receipts.
+Left for later: search by photo (Phase 8), typing indicators and read receipts.
 
-## Before Phase 7
+## Phase 7: administration, monitoring and responsive layout
+
+Administrators get an **Admin** area (one link in the top bar, then tabs: Overview, Users, Reports, Claims, Abuse, Activity, Errors, Analytics). Students who open an admin address see a calm "This area is for administrators" page, and the database refuses them as well.
+
+| Screen | What it does |
+| --- | --- |
+| Overview | Counts: registered users, reports (lost and found), recovered items, pending claims, found this month, found items unclaimed over 5 days. A "Needs attention" list links to claims, unclaimed items, unresolved errors and failed emails |
+| Users | Search, filter by type and status, suspend or restore, change roles (super admin only). You cannot change your own account |
+| Reports | Search, filter, hide or unhide with a note, mark a duplicate (paste the original's address), correct a status. The Overview "unclaimed" tile opens this list pre-filtered |
+| Activity | Who did what, filterable by category, paged |
+| Errors | Unexpected faults only (server 5xx, page crashes, uncaught errors, final email failures), de-duplicated with a count, with Open / Investigating / Resolved / Ignored |
+| Analytics | Weekly lost, found and recovered chart, reports per category, claims by status, average recovery time |
+
+Definitions used: pending claims are pending, under review or more-info-required; "this month" uses the Asia/Manila calendar month; unclaimed means a visible, open found report older than 5 days (by report date) with no live claim; recovery time is the time from the found report being posted to the claim being completed.
+
+**Error monitoring.** Expected problems (wrong password, validation) are never logged. Messages are sanitised (no emails, ids or file names), repeated problems are counted instead of repeated, and a flood is capped. The error log is readable by administrators only.
+
+**Responsive layout.** Every screen was checked at 320, 390, 768, 1024 and 1366 px wide for sideways scrolling. Fixes: report lists and filters, design-system page, analytics, show-password button (40 px), auth links (bigger touch area on phones). The admin tabs scroll sideways on narrow screens by design.
+
+Database migrations 10, 11 and 12 are new (email worker and admin monitoring functions).
+
+### Phase 7 completion check
+
+| Item | Status |
+| --- | --- |
+| Admin overview, users, reports, activity, errors, analytics | Done |
+| Error capture (client and server) | Done |
+| Phone, tablet and desktop layout of every screen | Done, checked in a real browser engine at 5 widths |
+| Automated checks | 65 admin browser checks, 160 layout checks, 90, 130, 76, 64 (earlier phases), 443 database checks, all passing against a simulated Supabase |
+| Works end to end on your real project | **Not yet verified.** Migration 12 is applied to the live project, but no one has signed in and used these screens there |
+
+Try on your real project: sign in as an administrator, open Admin, check the numbers against Supabase, suspend and restore a test user, hide and unhide a test report, and open Errors (it should be empty or show only real faults).
+
+Left for later: search by photo (Phase 8).
+
+## Before Phase 8
 
 - Run the Phase 5 and Phase 6 checklists on your real project.
 - Follow `docs/PHASE6_EMAIL_SETUP.md` (Brevo account, function, secrets, webhook).

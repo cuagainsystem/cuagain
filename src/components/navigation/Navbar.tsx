@@ -31,10 +31,7 @@ const MEMBER_ITEMS: NavItem[] = [
   { label: 'Community', to: ROUTES.community },
 ];
 
-const ADMIN_ITEMS: NavItem[] = [
-  { label: 'Review claims', to: ROUTES.adminClaims },
-  { label: 'Abuse reports', to: ROUTES.adminAbuse },
-];
+const ADMIN_ITEMS: NavItem[] = [{ label: 'Admin', to: ROUTES.admin }];
 
 const MENU_ID = 'primary-navigation';
 

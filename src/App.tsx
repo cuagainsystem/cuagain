@@ -1,5 +1,6 @@
 import { lazy } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AdminRoute } from './components/auth/AdminRoute';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppLayout } from './components/navigation/AppLayout';
@@ -38,12 +39,22 @@ const MessagesPage = lazy(() => import('./pages/messages/MessagesPage').then((m)
 const ConversationPage = lazy(() => import('./pages/messages/ConversationPage').then((m) => ({ default: m.ConversationPage })));
 const CommunityPage = lazy(() => import('./pages/chat/CommunityPage').then((m) => ({ default: m.CommunityPage })));
 const AdminAbusePage = lazy(() => import('./pages/admin/AdminAbusePage').then((m) => ({ default: m.AdminAbusePage })));
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })));
+const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage })));
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })));
+const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })));
+const AdminLogsPage = lazy(() => import('./pages/admin/AdminLogsPage').then((m) => ({ default: m.AdminLogsPage })));
+const AdminErrorsPage = lazy(() => import('./pages/admin/AdminErrorsPage').then((m) => ({ default: m.AdminErrorsPage })));
+const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })));
 const DesignSystemPage = lazy(() =>
   import('./pages/design-system/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage })),
 );
 
 export default function App() {
+  const { pathname } = useLocation();
+
   return (
+    <ErrorBoundary resetKey={pathname}>
     <Routes>
       <Route element={<AppLayout />}>
         {/* Public pages */}
@@ -73,14 +84,23 @@ export default function App() {
           <Route path="/messages/:conversationId" element={<ConversationPage />} />
           <Route path={ROUTES.community} element={<CommunityPage />} />
           <Route element={<AdminRoute />}>
-            <Route path={ROUTES.adminClaims} element={<AdminClaimsPage />} />
-            <Route path="/admin/claims/:id" element={<AdminClaimDetailPage />} />
-            <Route path={ROUTES.adminAbuse} element={<AdminAbusePage />} />
+            <Route element={<AdminLayout />}>
+              <Route path={ROUTES.admin} element={<AdminOverviewPage />} />
+              <Route path={ROUTES.adminUsers} element={<AdminUsersPage />} />
+              <Route path={ROUTES.adminReports} element={<AdminReportsPage />} />
+              <Route path={ROUTES.adminClaims} element={<AdminClaimsPage />} />
+              <Route path="/admin/claims/:id" element={<AdminClaimDetailPage />} />
+              <Route path={ROUTES.adminAbuse} element={<AdminAbusePage />} />
+              <Route path={ROUTES.adminLogs} element={<AdminLogsPage />} />
+              <Route path={ROUTES.adminErrors} element={<AdminErrorsPage />} />
+              <Route path={ROUTES.adminAnalytics} element={<AdminAnalyticsPage />} />
+            </Route>
           </Route>
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </ErrorBoundary>
   );
 }

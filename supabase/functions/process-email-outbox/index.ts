@@ -108,6 +108,10 @@ Deno.serve(async (request) => {
     } catch (err) {
       failed += 1;
       const message = (err instanceof Error ? err.message : 'Unknown error').slice(0, 480);
+      // Only a final failure is a fault worth an administrator's attention. The error log cleans the text.
+      if (item.attempts >= MAX_ATTEMPTS) {
+        await supabase.rpc('log_client_error', { p_source: 'email.brevo', p_severity: 'error', p_message: message, p_code: 'delivery_failed', p_context: { kind: 'email' } });
+      }
       // Stays pending for another try until the attempts run out, then it is marked failed.
       await supabase
         .from('email_outbox')
