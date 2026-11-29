@@ -18,6 +18,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
 import { deleteReportPhoto, uploadReportPhotos } from '../../services/imageService';
 import { listCampusLocations, splitLocation } from '../../services/campusService';
+import { indexReport, matchingEnabled } from '../../services/matchService';
 import { createReport, getReport, updateReport } from '../../services/reportService';
 import { OTHER_PLACE, type CampusLocation } from '../../types/campus';
 import type { CategorySlug } from '../../types/category';
@@ -134,6 +135,9 @@ function ReportForm({ type, userId, initial, places }: ReportFormProps) {
         notice = `Your report was saved, but some photos were not added. ${uploaded.data.problems.join(' ')}`;
       }
     }
+
+    // Prepares the report for matching. A failure here never affects the saved report.
+    if (matchingEnabled) void indexReport(reportId);
 
     navigate(reportRoutes.detail(reportId), { replace: true, state: notice ? { notice } : undefined });
   }

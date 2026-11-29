@@ -1,8 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Bookmark, PackageCheck, PackageSearch, SearchX } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
 import { useSearchFilters } from '../../hooks/useSearchFilters';
+import { matchingEnabled } from '../../services/matchService';
 import { searchReports } from '../../services/reportService';
 import { reportRoutes, ROUTES } from '../../utils/routes';
 import { Button } from '../common/Button';
@@ -10,6 +11,7 @@ import { ButtonLink } from '../common/ButtonLink';
 import { EmptyState } from '../common/EmptyState';
 import { Pagination } from '../common/Pagination';
 import { FilterBar } from './FilterBar';
+import { SearchByPhotoDialog } from './SearchByPhotoDialog';
 import { ReportGrid, ReportGridSkeleton } from './ReportGrid';
 import styles from './ReportListView.module.css';
 
@@ -28,6 +30,7 @@ type ReportListViewProps = {
 export function ReportListView({ eyebrow, title, lead, mine = false, emptyTitle, emptyText }: ReportListViewProps) {
   const { user } = useAuth();
   const { filters, update, clear } = useSearchFilters();
+  const [photoSearchOpen, setPhotoSearchOpen] = useState(false);
 
   const load = useCallback(() => searchReports(filters, { mine }), [filters, mine]);
   const { result, reload } = useResource(load);
@@ -65,7 +68,9 @@ export function ReportListView({ eyebrow, title, lead, mine = false, emptyTitle,
         </div>
       </header>
 
-      <FilterBar filters={filters} onChange={update} onClear={clear} />
+      {matchingEnabled && photoSearchOpen ? <SearchByPhotoDialog open onClose={() => setPhotoSearchOpen(false)} /> : null}
+
+      <FilterBar filters={filters} onChange={update} onClear={clear} onPhotoSearch={matchingEnabled ? () => setPhotoSearchOpen(true) : undefined} />
 
       <section aria-label="Results" className={styles.results}>
         {result === null ? (

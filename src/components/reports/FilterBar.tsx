@@ -34,9 +34,11 @@ type FilterBarProps = {
   filters: SearchFilters;
   onChange: (changes: Partial<SearchFilters>) => void;
   onClear: () => void;
+  /** Opens the photo search. Left out when photo matching is not switched on, which disables the button. */
+  onPhotoSearch?: () => void;
 };
 
-export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
+export function FilterBar({ filters, onChange, onClear, onPhotoSearch }: FilterBarProps) {
   const advancedCount = [filters.categorySlug, filters.status, filters.location, filters.from, filters.to].filter(Boolean).length;
   const hasAnyFilter = advancedCount > 0 || Boolean(filters.query) || Boolean(filters.type) || filters.sort !== 'newest';
   const [moreOpen, setMoreOpen] = useState(advancedCount > 0);
@@ -59,12 +61,12 @@ export function FilterBar({ filters, onChange, onClear }: FilterBarProps) {
           />
         </div>
 
-        {/* The interface is reserved here. Photo matching itself is connected in Phase 8. */}
         <Button
           variant="secondary"
           leadingIcon={Camera}
-          disabled
-          title="Search by photo is coming in a later update"
+          disabled={!onPhotoSearch}
+          onClick={onPhotoSearch}
+          title={onPhotoSearch ? undefined : 'Search by photo is not switched on yet'}
           className={styles.photoSearch}
         >
           Search by photo

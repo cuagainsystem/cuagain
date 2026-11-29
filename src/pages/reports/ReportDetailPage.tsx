@@ -22,6 +22,8 @@ import { FormNotice } from '../../components/common/FormNotice';
 import { PageLoader } from '../../components/common/PageLoader';
 import { ReportTypeBadge } from '../../components/common/ReportTypeBadge';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { MatchesPanel } from '../../components/reports/MatchesPanel';
+import { matchingEnabled } from '../../services/matchService';
 import { SaveButton } from '../../components/reports/SaveButton';
 import { RequestMessageDialog } from '../../components/communication/RequestMessageDialog';
 import { useAuth } from '../../hooks/useAuth';
@@ -303,6 +305,8 @@ export function ReportDetailPage() {
           ) : null}
         </section>
       </div>
+
+      {canManage && matchingEnabled ? <MatchesPanel reportId={report.id} otherKind={report.type === 'lost' ? 'found' : 'lost'} /> : null}
 
       {!isOwner && user ? (
         <RequestMessageDialog

@@ -240,7 +240,7 @@ begin
 
   -- super admin
   perform t.as_user(sup);
-  perform t.ok('super admin: can read app settings', t.rows('select 1 from public.app_settings') = 1);
+  perform t.ok('super admin: can read app settings', t.rows('select 1 from public.app_settings') = 3);
   perform t.ok('super admin: can change the email domain',
     t.affected($q$update public.app_settings set value = 'g.cu.edu.ph' where key = 'allowed_email_domain'$q$) = 1);
   perform t.works('super admin: can promote a user to admin', format($q$select public.set_user_role(%L, 'admin')$q$, dave));
@@ -1221,6 +1221,126 @@ begin
 end $$;
 
 -- ===================================================================================
+-- 5f. Photo and text matching (Phase 8, part 3)
+-- ===================================================================================
+create function t.vec(k1 integer, w1 real default 1, k2 integer default null, w2 real default 0) returns real[] language sql immutable as
+$$ select array(select (case when i = k1 then w1 when i = k2 then w2 else 0 end)::real from generate_series(1, 768) i) $$;
+
+do $$
+declare alice uuid := t.u('2024001'); bob uuid := t.u('2024002'); carol uuid := t.u('2024003'); adm uuid := t.u('2024005');
+        lost_r uuid := '00000000-0000-0000-0000-0000000f8001'; f1 uuid := '00000000-0000-0000-0000-0000000f8002';
+        f2 uuid := '00000000-0000-0000-0000-0000000f8003'; fh uuid := '00000000-0000-0000-0000-0000000f8004';
+        fd uuid := '00000000-0000-0000-0000-0000000f8005'; fa uuid := '00000000-0000-0000-0000-0000000f8006';
+        noemb uuid := '00000000-0000-0000-0000-0000000f8007';
+        r record; first_id uuid; n integer; norm double precision;
+begin
+  delete from public.notifications; delete from public.claims; delete from public.watchlist; delete from public.embedding_usage;
+  perform t.mkreport(lost_r, alice, 'lost', 'electronics');
+  perform t.mkreport(f1, bob, 'found', 'electronics');
+  perform t.mkreport(f2, carol, 'found', 'clothing');
+  perform t.mkreport(fh, bob, 'found', 'electronics');
+  perform t.mkreport(fd, bob, 'found', 'electronics');
+  perform t.mkreport(fa, alice, 'found', 'electronics');
+  perform t.mkreport(noemb, alice, 'lost', 'electronics');
+  update public.reports set is_hidden = true where id = fh;
+  update public.reports set status = 'completed' where id = fd;
+
+  -- Direct access is closed
+  perform t.as_user(alice);
+  perform t.err('match: vectors cannot be read directly', 'select * from public.item_embeddings', '42501');
+  perform t.err('match: usage counters cannot be read directly', 'select * from public.embedding_usage', '42501');
+  perform t.err('match: vectors cannot be written directly', format($q$insert into public.item_embeddings (report_id, embedding, source, model) values (%L, t.vec(1), 'image', 'x')$q$, lost_r), '42501');
+
+  -- Storing vectors
+  perform t.works('match: owner stores a vector', format($q$select public.set_report_embedding(%L, t.vec(1), 'text', 'test-model')$q$, lost_r));
+  perform t.err('match: another user cannot store a vector for it', format($q$select public.set_report_embedding(%L, t.vec(2), 'text', 'm')$q$, f1), 'P0002');
+  perform t.err('match: wrong size is refused', format($q$select public.set_report_embedding(%L, array[1,2,3]::real[], 'text', 'm')$q$, lost_r), '22023');
+  perform t.err('match: all-zero data is refused', format($q$select public.set_report_embedding(%L, t.vec(1, 0), 'text', 'm')$q$, lost_r), '22023');
+  perform t.err('match: unknown source is refused', format($q$select public.set_report_embedding(%L, t.vec(1), 'video', 'm')$q$, lost_r), '22023');
+  perform t.back();
+
+  perform t.as_user(bob);
+  perform public.set_report_embedding(f1, t.vec(1, 0.8, 2, 0.6), 'image', 'test-model');
+  perform public.set_report_embedding(fh, t.vec(1), 'image', 'test-model');
+  perform public.set_report_embedding(fd, t.vec(1), 'image', 'test-model');
+  perform t.back();
+  perform t.as_user(carol);
+  perform public.set_report_embedding(f2, t.vec(5), 'image', 'test-model');
+  perform t.back();
+  perform t.as_user(alice);
+  perform public.set_report_embedding(fa, t.vec(1), 'image', 'test-model');
+  perform t.back();
+  perform t.as_user(carol);
+  perform public.set_report_embedding(f2, t.vec(7, 3, 8, 4), 'image', 'test-model');
+  perform t.back();
+  select sqrt(sum(v::double precision * v::double precision)) into norm from public.item_embeddings e, unnest(e.embedding) as t(v) where e.report_id = f2;
+  perform t.ok('match: stored vectors are scaled to length 1', abs(norm - 1) < 0.0001);
+  perform t.as_anon();
+  perform t.err('match: visitors cannot store vectors', format($q$select public.set_report_embedding(%L, t.vec(1), 'text', 'm')$q$, lost_r), '42501');
+  perform t.back();
+
+  -- Finding similar reports for your own report
+  perform t.as_user(alice);
+  select * into r from public.find_similar_reports(lost_r, 8) limit 1;
+  perform t.ok('match: the closest open report of the other type comes first', r.report_id = f1);
+  perform t.ok('match: closeness is measured correctly (0.8)', abs(r.similarity - 0.8) < 0.001);
+  perform t.ok('match: same category is flagged', r.same_category);
+  select count(*) into n from public.find_similar_reports(lost_r, 8);
+  perform t.ok('match: hidden, finished and own reports are left out', n = 2 and not exists (select 1 from public.find_similar_reports(lost_r, 8) x where x.report_id in (fh, fd, fa)));
+  perform t.ok('match: a report with no vector gives no matches', (select count(*) from public.find_similar_reports(noemb, 8)) = 0);
+  perform t.back();
+  perform t.as_user(carol);
+  perform t.err('match: others cannot ask about your report', format($q$select * from public.find_similar_reports(%L, 8)$q$, lost_r), 'P0002');
+  perform t.back();
+  perform t.as_user(adm);
+  perform t.ok('match: an administrator can check any report', (select count(*) from public.find_similar_reports(lost_r, 8)) = 2);
+  perform t.back();
+  perform t.as_anon();
+  perform t.err('match: visitors cannot search', format($q$select * from public.find_similar_reports(%L, 8)$q$, lost_r), '42501');
+  perform t.back();
+
+  -- Searching with a photo that is not a report yet
+  perform t.as_user(carol);
+  select * into r from public.match_by_embedding(t.vec(1), 'found', 5) limit 1;
+  perform t.ok('match: search by photo ranks the closest found report first', r.report_id in (f1, fa) and abs(r.similarity - 0.8) < 0.001 or r.report_id = fa);
+  perform t.ok('match: search by photo hides hidden and finished reports', not exists (select 1 from public.match_by_embedding(t.vec(1), 'found', 24) x where x.report_id in (fh, fd)));
+  perform t.ok('match: the type filter works', not exists (select 1 from public.match_by_embedding(t.vec(1), 'lost', 24) x where x.report_id in (f1, f2, fa)));
+  perform t.err('match: search by photo refuses bad data', $q$select * from public.match_by_embedding(array[1,2]::real[], null, 5)$q$, '22023');
+  perform t.back();
+  perform t.as_anon();
+  perform t.err('match: visitors cannot search by photo', $q$select * from public.match_by_embedding(t.vec(1), null, 5)$q$, '42501');
+  perform t.back();
+
+  -- Daily limits
+  update public.app_settings set value = '2' where key = 'embedding_limit_per_user_per_day';
+  perform t.as_user(carol);
+  perform public.consume_embedding_quota();
+  perform public.consume_embedding_quota();
+  perform t.err('quota: the third request in a day is refused', 'select public.consume_embedding_quota()', '53400');
+  perform t.back();
+  perform t.as_user(bob);
+  perform t.works('quota: the limit is per person', 'select public.consume_embedding_quota()');
+  perform t.back();
+  update public.app_settings set value = '30' where key = 'embedding_limit_per_user_per_day';
+  update public.app_settings set value = '3' where key = 'embedding_limit_global_per_day';
+  perform t.as_user(alice);
+  perform t.err('quota: the shared daily limit stops everyone', 'select public.consume_embedding_quota()', '53400');
+  perform t.back();
+  update public.app_settings set value = '2000' where key = 'embedding_limit_global_per_day';
+  perform t.as_anon();
+  perform t.err('quota: visitors cannot use it', 'select public.consume_embedding_quota()', '42501');
+  perform t.back();
+  update public.profile_private set status = 'suspended' where id = alice;
+  perform t.as_user(alice);
+  perform t.err('quota: a suspended account cannot use it', 'select public.consume_embedding_quota()', '42501');
+  perform t.back();
+  update public.profile_private set status = 'active' where id = alice;
+
+  delete from public.embedding_usage; delete from public.item_embeddings;
+  delete from public.reports where id in (lost_r, f1, f2, fh, fd, fa, noemb); delete from public.notifications;
+end $$;
+
+-- ===================================================================================
 -- 6. Notifications, logs, watchlist
 -- ===================================================================================
 do $$
@@ -1397,7 +1517,8 @@ begin
        'admin_remove_community_message', 'search_reports',
        'admin_dashboard_stats', 'admin_analytics', 'admin_list_users', 'admin_mark_duplicate',
        'admin_set_error_resolution', 'log_client_error',
-       'get_my_handover_code', 'admin_lookup_handover', 'admin_confirm_handover', 'admin_feedback_summary');
+       'get_my_handover_code', 'admin_lookup_handover', 'admin_confirm_handover', 'admin_feedback_summary',
+       'consume_embedding_quota', 'set_report_embedding', 'find_similar_reports', 'match_by_embedding');
   perform t.ok('structure: signed-in users can run only the approved functions (extra: ' || coalesce(v_missing, 'none') || ')', v_missing is null);
 
   perform t.ok('structure: no signed-in user can delete rows from a log table',

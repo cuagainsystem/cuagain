@@ -1,0 +1,10 @@
+.body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.empty {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}

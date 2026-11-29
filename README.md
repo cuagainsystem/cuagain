@@ -421,7 +421,7 @@ Left for later: search by photo (Phase 8).
 
 Try on your real project: file a report with a campus place; as a second account claim it; as admin approve; open the claim as the owner, scan the QR with a phone, sign in as another admin, confirm.
 
-Still to build in Phase 8: CLIP photo matching.
+Photo matching is covered in part 3 below.
 
 ## Phase 8, part 2: saved reports and feedback
 
@@ -436,7 +436,20 @@ Still to build in Phase 8: CLIP photo matching.
 | Automated checks | 22 new browser checks, 185 layout checks, 130, 90, 76, 65, 64, 26 earlier, 485 database checks, all passing against a simulated Supabase |
 | Works on your real project | **Not yet verified, and migration 14 must be applied first.** Run `supabase/migrations/20261129000014_watchlist_and_feedback.sql` in the Supabase SQL editor (it replaces one policy, adds a trigger, a column and a function) |
 
-Not done by design: watching a whole category (the table supports it, the screen does not). Still to build in Phase 8: CLIP photo matching.
+Not done by design: watching a whole category (the table supports it, the screen does not). Photo matching is covered in part 3 below.
+
+## Phase 8, part 3: photo and text matching
+
+**Possible matches.** On your own open report, a **Possible matches** panel lists open reports of the other type that look similar, labelled "Similar" or "Very similar", with a **Refresh matches** button. Weak guesses are hidden. **Search by photo** on Browse compares a photo from your device with open reports; the photo is not saved. Reports are prepared for matching automatically when saved.
+
+It runs on Cloudflare Workers AI (`@cf/google/embeddinggemma-2`, free daily allowance) through a small Worker in `cloudflare/embedder` that holds no Supabase secrets. Photos of restricted categories (such as IDs) are never sent: only their words are. Daily per-person and site-wide limits are stored in `app_settings`. Setup, accuracy measuring (`scripts/eval-matching.mjs`) and the scaling notes are in `docs/PHASE8_MATCHING_SETUP.md`.
+
+| Item | Status |
+| --- | --- |
+| Migration 15 (vectors, limits, ranking functions), Worker, panel, photo search | Done |
+| Automated checks | 22 new browser checks (simulated Worker and database), 15 Worker tests, 513 database checks, earlier browser suites, all passing |
+| Works on your real project | **Not verified.** Migrations 14 and 15 must be applied, the Worker deployed, and `VITE_EMBEDDER_URL` set. The Worker has never run against the real model, so accuracy is unmeasured and the two cut-offs in `src/utils/matching.ts` are placeholders until you run `scripts/eval-matching.mjs` on real photos |
+
 
 ## Before Phase 8
 
