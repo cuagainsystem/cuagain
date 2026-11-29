@@ -1086,6 +1086,80 @@ begin
 end $$;
 
 -- ===================================================================================
+-- 5d. Campus locations and QR handover (Phase 8)
+-- ===================================================================================
+do $$
+declare alice uuid := t.u('2024001'); bob uuid := t.u('2024002'); adm uuid := t.u('2024005'); carol uuid := t.u('2024003');
+        rep uuid := '00000000-0000-0000-0000-0000000d8001'; v_claim uuid; v_code text; v_code2 text; v_json jsonb;
+begin
+  delete from public.claims;
+
+  -- Campus list
+  perform t.as_anon();
+  perform t.err('campus: visitors cannot read the list', 'select * from public.campus_locations', '42501');
+  perform t.back();
+  perform t.as_user(alice);
+  perform t.ok('campus: signed-in users can read the list', t.rows('select 1 from public.campus_locations') >= 10);
+  perform t.err('campus: users cannot add a location', $q$insert into public.campus_locations (slug, name, area) values ('x-room', 'X room', 'Other')$q$, '42501');
+  perform t.err('campus: users cannot edit a location', $q$update public.campus_locations set name = 'Hacked'$q$, '42501');
+  perform t.back();
+
+  perform t.mkreport(rep, alice, 'found', 'electronics');
+  perform t.as_user(alice);
+  perform t.ok('campus: owner can set the campus area on an open report',
+    t.affected($q$update public.reports set campus_location = 'library' where id = '00000000-0000-0000-0000-0000000d8001'$q$) = 1);
+  perform t.err('campus: an unknown area is refused',
+    $q$update public.reports set campus_location = 'moon-base' where id = '00000000-0000-0000-0000-0000000d8001'$q$, '23503');
+  perform t.back();
+
+  -- Handover codes
+  perform t.as_user(bob);
+  insert into public.claims (report_id, claimant_id, explanation) values (rep, bob, 'It has a green case and a crack.') returning id into v_claim;
+  perform t.err('handover: no code before approval', format($q$select public.get_my_handover_code(%L)$q$, v_claim), '23514');
+  perform t.err('handover: nobody can read the code table', 'select * from public.handover_codes', '42501');
+  perform t.back();
+
+  perform t.as_user(adm);
+  perform public.admin_review_claim(v_claim, 'approved', 'Checked');
+  perform t.back();
+
+  perform t.as_user(carol);
+  perform t.err('handover: another user cannot get the code', format($q$select public.get_my_handover_code(%L)$q$, v_claim), 'P0002');
+  perform t.back();
+  perform t.as_anon();
+  perform t.err('handover: visitors cannot get a code', format($q$select public.get_my_handover_code(%L)$q$, v_claim), '42501');
+  perform t.back();
+
+  perform t.as_user(bob);
+  v_code := public.get_my_handover_code(v_claim);
+  v_code2 := public.get_my_handover_code(v_claim);
+  perform t.ok('handover: claimant gets a 64 character random code', v_code ~ '^[0-9a-f]{64}$');
+  perform t.ok('handover: asking again gives the same code', v_code = v_code2);
+  perform t.ok('handover: the code holds no names or ids', position(bob::text in v_code) = 0 and position('2024002' in v_code) = 0);
+  perform t.err('handover: a claimant cannot look up codes', format($q$select public.admin_lookup_handover(%L)$q$, v_code), '42501');
+  perform t.err('handover: a claimant cannot confirm', format($q$select public.admin_confirm_handover(%L)$q$, v_code), '42501');
+  perform t.back();
+
+  perform t.as_user(adm);
+  v_json := public.admin_lookup_handover(v_code);
+  perform t.ok('handover: staff see the item and the claimant name', v_json ->> 'claimant_username' is not null and v_json ->> 'item_title' is not null);
+  perform t.ok('handover: lookup shows no email or student number', v_json::text not like '%@%' and v_json::text not like '%2024002%');
+  perform t.ok('handover: lookup says approved and unused', v_json ->> 'claim_status' = 'approved' and (v_json ->> 'already_used')::boolean = false);
+  perform t.err('handover: a made-up code is refused', $q$select public.admin_lookup_handover(repeat('a', 64))$q$, 'P0002');
+  perform t.err('handover: a malformed code is refused', $q$select public.admin_lookup_handover('abc')$q$, 'P0002');
+  perform t.ok('handover: scanning is logged', exists (select 1 from public.activity_logs where action = 'handover_code_scanned' and target_id = v_claim));
+  perform public.admin_confirm_handover(v_code);
+  perform t.ok('handover: confirming completes the claim', (select status from public.claims where id = v_claim) = 'completed');
+  perform t.ok('handover: confirming completes the report', (select status from public.reports where id = rep) = 'completed');
+  perform t.err('handover: a code cannot be used twice', format($q$select public.admin_confirm_handover(%L)$q$, v_code), '23514');
+  perform t.ok('handover: confirmation is logged', exists (select 1 from public.activity_logs where action = 'handover_confirmed_by_code' and target_id = v_claim));
+  perform t.back();
+
+  -- Leave the shared fixtures as we found them for the later sections
+  delete from public.claims; delete from public.reports where id = rep; delete from public.notifications;
+end $$;
+
+-- ===================================================================================
 -- 6. Notifications, logs, watchlist
 -- ===================================================================================
 do $$
@@ -1261,7 +1335,8 @@ begin
        'is_conversation_member', 'respond_to_message_request',
        'admin_remove_community_message', 'search_reports',
        'admin_dashboard_stats', 'admin_analytics', 'admin_list_users', 'admin_mark_duplicate',
-       'admin_set_error_resolution', 'log_client_error');
+       'admin_set_error_resolution', 'log_client_error',
+       'get_my_handover_code', 'admin_lookup_handover', 'admin_confirm_handover');
   perform t.ok('structure: signed-in users can run only the approved functions (extra: ' || coalesce(v_missing, 'none') || ')', v_missing is null);
 
   perform t.ok('structure: no signed-in user can delete rows from a log table',

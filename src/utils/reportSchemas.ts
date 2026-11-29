@@ -12,6 +12,7 @@ export const REPORT_LIMITS = {
   description: { min: 10, max: 2000 },
   identifying: { max: 1000 },
   location: { min: 2, max: 160 },
+  spot: { max: 100 },
 } as const;
 
 /** Today as YYYY-MM-DD in the user's own time zone. */
@@ -35,16 +36,18 @@ export const reportSchema = z.object({
     .string()
     .trim()
     .max(REPORT_LIMITS.identifying.max, `Keep this under ${REPORT_LIMITS.identifying.max} characters.`),
-  location: z
-    .string()
-    .trim()
-    .min(REPORT_LIMITS.location.min, 'Enter a location.')
-    .max(REPORT_LIMITS.location.max, `Keep the location under ${REPORT_LIMITS.location.max} characters.`),
+  campusLocation: z.string().min(1, 'Choose where on campus.'),
+  /** The exact spot (required only when the place is not on the campus list). */
+  location: z.string().trim().max(REPORT_LIMITS.spot.max, `Keep this under ${REPORT_LIMITS.spot.max} characters.`),
   occurredOn: z
     .string()
     .min(1, 'Choose a date.')
     .refine((value) => value <= todayIso(), 'The date cannot be in the future.'),
   handedToOffice: z.boolean(),
+}).superRefine((values, ctx) => {
+  if (values.campusLocation === 'other' && values.location.length < REPORT_LIMITS.location.min) {
+    ctx.addIssue({ code: 'custom', path: ['location'], message: 'Describe the place.' });
+  }
 });
 
 export type ReportFormValues = z.infer<typeof reportSchema>;

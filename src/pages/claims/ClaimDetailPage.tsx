@@ -1,3 +1,4 @@
+import { HandoverQr } from '../../components/claims/HandoverQr';
 import { useCallback, useState } from 'react';
 import { ArrowLeft, Ban, BadgeCheck, CircleHelp, ClipboardCheck, PackageCheck, Play, Send, XCircle } from 'lucide-react';
 import { useLocation, useParams } from 'react-router-dom';
@@ -112,6 +113,8 @@ function ClaimView({ mode }: { mode: 'claimant' | 'admin' }) {
             </h3>
             <EvidenceList files={detail.evidence} />
           </section>
+
+          {!asAdmin && claim.status === 'approved' ? <HandoverQr claimId={claim.id} /> : null}
 
           {asAdmin ? <ReviewPanel detail={detail} onDone={reload} /> : <ClaimantActions detail={detail} onDone={reload} />}
         </div>

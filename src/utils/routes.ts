@@ -19,6 +19,7 @@ export const ROUTES = {
   adminLogs: '/admin/logs',
   adminErrors: '/admin/errors',
   adminAnalytics: '/admin/analytics',
+  adminHandover: '/admin/handover',
   notifications: '/notifications',
   messages: '/messages',
   community: '/community',
@@ -49,4 +50,8 @@ export const HOME_SECTIONS = {
 export const messageRoutes = {
   thread: (id: string) => `/messages/${id}`,
   requests: '/messages?tab=requests',
+};
+
+export const handoverRoutes = {
+  scan: (code: string) => `/admin/handover/${code}`,
 };

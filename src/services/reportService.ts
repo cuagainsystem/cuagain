@@ -10,6 +10,8 @@ import type {
 } from '../types/report';
 import type { ReportFormValues } from '../utils/reportSchemas';
 import { getCategoryIds } from './categoryService';
+import { composeLocation, listCampusLocations } from './campusService';
+import { OTHER_PLACE } from '../types/campus';
 import { IMAGE_BUCKET, signPaths } from './imageService';
 import { failure, GENERIC_FAILURE, NOT_CONFIGURED, success, type Result } from './result';
 import { supabase } from './supabaseClient';
@@ -102,6 +104,7 @@ type DetailRow = {
   description: string;
   identifying_characteristics: string | null;
   location: string;
+  campus_location: string | null;
   occurred_on: string;
   status: ReportStatus;
   is_hidden: boolean;
@@ -121,7 +124,7 @@ export async function getReport(id: string): Promise<Result<ReportDetail | null>
     const { data, error } = await supabase
       .from('reports')
       .select(
-        'id, reporter_id, type, title, description, identifying_characteristics, location, occurred_on, status, is_hidden, handed_to_office, created_at, categories(slug), reporter:profiles(username)',
+        'id, reporter_id, type, title, description, identifying_characteristics, location, campus_location, occurred_on, status, is_hidden, handed_to_office, created_at, categories(slug), reporter:profiles(username)',
       )
       .eq('id', id)
       .maybeSingle();
@@ -159,6 +162,7 @@ export async function getReport(id: string): Promise<Result<ReportDetail | null>
       description: row.description,
       identifyingCharacteristics: row.identifying_characteristics ?? '',
       location: row.location,
+      campusLocation: row.campus_location,
       occurredOn: row.occurred_on,
       status: row.status,
       isHidden: row.is_hidden,
@@ -173,6 +177,16 @@ export async function getReport(id: string): Promise<Result<ReportDetail | null>
   }
 }
 
+/** Turns the chosen campus place and exact spot into what is stored on the report. */
+async function resolvePlace(values: ReportFormValues): Promise<Result<{ slug: string | null; location: string }>> {
+  if (values.campusLocation === OTHER_PLACE) return success({ slug: null, location: composeLocation(null, values.location) });
+  const places = await listCampusLocations();
+  if (!places.ok) return places;
+  const place = places.data.find((candidate) => candidate.slug === values.campusLocation);
+  if (!place) return failure('Choose a place from the list.');
+  return success({ slug: place.slug, location: composeLocation(place.name, values.location) });
+}
+
 function writeFailure(code: string | undefined, fallback: string): Result<never> {
   if (code === '42501') return failure('Your account cannot make changes right now.');
   if (code === '23514') return failure('Some details are not allowed. Check the date, category and text lengths.');
@@ -185,6 +199,8 @@ export async function createReport(userId: string, type: ReportType, values: Rep
   try {
     const ids = await getCategoryIds();
     if (!ids.ok) return ids;
+    const place = await resolvePlace(values);
+    if (!place.ok) return place;
 
     const { data, error } = await supabase
       .from('reports')
@@ -195,7 +211,8 @@ export async function createReport(userId: string, type: ReportType, values: Rep
         category_id: ids.data[values.categorySlug as CategorySlug],
         description: values.description,
         identifying_characteristics: emptyToNull(values.identifyingCharacteristics),
-        location: values.location,
+        location: place.data.location,
+        campus_location: place.data.slug,
         occurred_on: values.occurredOn,
         handed_to_office: type === 'found' && values.handedToOffice,
       })
@@ -215,6 +232,8 @@ export async function updateReport(id: string, type: ReportType, values: ReportF
   try {
     const ids = await getCategoryIds();
     if (!ids.ok) return ids;
+    const place = await resolvePlace(values);
+    if (!place.ok) return place;
 
     // The type and status are not editable here: the database refuses changes to them.
     const { data, error } = await supabase
@@ -224,7 +243,8 @@ export async function updateReport(id: string, type: ReportType, values: ReportF
         category_id: ids.data[values.categorySlug as CategorySlug],
         description: values.description,
         identifying_characteristics: emptyToNull(values.identifyingCharacteristics),
-        location: values.location,
+        location: place.data.location,
+        campus_location: place.data.slug,
         occurred_on: values.occurredOn,
         handed_to_office: type === 'found' && values.handedToOffice,
       })

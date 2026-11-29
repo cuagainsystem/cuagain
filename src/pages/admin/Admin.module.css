@@ -390,3 +390,39 @@
   font: inherit;
   font-size: var(--text-sm);
 }
+
+/* ---------- Handover ---------- */
+.scanCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  max-width: 640px;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.scanFacts {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.scanFacts dt {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.scanFacts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.scanActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

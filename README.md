@@ -406,6 +406,23 @@ Try on your real project: sign in as an administrator, open Admin, check the num
 
 Left for later: search by photo (Phase 8).
 
+## Phase 8, part 1: campus places and QR handover
+
+**Campus places.** Reports now use a controlled list of campus places (Library, Cafeteria, Gymnasium and so on) plus an optional exact spot, or "Somewhere else" with a description. The place is stored both as a code (for reliable filtering later) and as a readable line, so the existing location search still works. The starter list in migration 13 is generic: replace the rows in the `campus_locations` table with the real Capitol University building names.
+
+**QR handover.** When a claim is approved, the owner sees a QR code on the claim page. Staff open **Admin, Handover** (or scan the QR with a phone camera, which opens the same page), check the person's school ID against the name shown, and press Confirm. The QR holds only a link with a random 64-character code: no names, student numbers or emails. The code works once, only for an approved claim, cannot be confirmed by the claimant, and cannot be confirmed by an administrator on their own claim. Staff lookups and confirmations are written to the activity log. The QR picture is drawn in the browser, so the code is never sent to another site.
+
+| Item | Status |
+| --- | --- |
+| Campus place picker, exact spot, edit prefill | Done |
+| QR on approved claim, staff lookup and confirm, one-time use | Done |
+| Automated checks | 26 new browser checks, 170 layout checks, 130, 90, 76, 65, 64 earlier, plus database checks for the new rules, all passing against a simulated Supabase |
+| Works on your real project | **Not yet verified.** Migration 13 is applied; nobody has used these screens there. Scanning with a real phone camera is untested |
+
+Try on your real project: file a report with a campus place; as a second account claim it; as admin approve; open the claim as the owner, scan the QR with a phone, sign in as another admin, confirm.
+
+Still to build in Phase 8: watchlist and feedback, and CLIP photo matching.
+
 ## Before Phase 8
 
 - Run the Phase 5 and Phase 6 checklists on your real project.

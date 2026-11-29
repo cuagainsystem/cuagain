@@ -45,6 +45,7 @@ const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage').then((m
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })));
 const AdminLogsPage = lazy(() => import('./pages/admin/AdminLogsPage').then((m) => ({ default: m.AdminLogsPage })));
 const AdminErrorsPage = lazy(() => import('./pages/admin/AdminErrorsPage').then((m) => ({ default: m.AdminErrorsPage })));
+const AdminHandoverPage = lazy(() => import('./pages/admin/AdminHandoverPage').then((m) => ({ default: m.AdminHandoverPage })));
 const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })));
 const DesignSystemPage = lazy(() =>
   import('./pages/design-system/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage })),
@@ -94,6 +95,8 @@ export default function App() {
               <Route path={ROUTES.adminLogs} element={<AdminLogsPage />} />
               <Route path={ROUTES.adminErrors} element={<AdminErrorsPage />} />
               <Route path={ROUTES.adminAnalytics} element={<AdminAnalyticsPage />} />
+              <Route path={ROUTES.adminHandover} element={<AdminHandoverPage />} />
+              <Route path={`${ROUTES.adminHandover}/:code`} element={<AdminHandoverPage />} />
             </Route>
           </Route>
         </Route>

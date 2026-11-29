@@ -72,6 +72,8 @@ export type ReportDetail = {
   description: string;
   identifyingCharacteristics: string;
   location: string;
+  /** Slug of the campus place, or null when the place is not on the campus list. */
+  campusLocation: string | null;
   occurredOn: string;
   status: ReportStatus;
   isHidden: boolean;

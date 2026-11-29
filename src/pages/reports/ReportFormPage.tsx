@@ -17,7 +17,9 @@ import { PhotoPicker } from '../../components/reports/PhotoPicker';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
 import { deleteReportPhoto, uploadReportPhotos } from '../../services/imageService';
+import { listCampusLocations, splitLocation } from '../../services/campusService';
 import { createReport, getReport, updateReport } from '../../services/reportService';
+import { OTHER_PLACE, type CampusLocation } from '../../types/campus';
 import type { CategorySlug } from '../../types/category';
 import type { ReportDetail, ReportType } from '../../types/report';
 import { CATEGORY_SLUGS, ITEM_CATEGORIES } from '../../utils/categories';
@@ -54,9 +56,10 @@ type ReportFormProps = {
   userId: string;
   /** Present when editing an existing report. */
   initial?: ReportDetail;
+  places: CampusLocation[];
 };
 
-function ReportForm({ type, userId, initial }: ReportFormProps) {
+function ReportForm({ type, userId, initial, places }: ReportFormProps) {
   const navigate = useNavigate();
   const copy = COPY[type];
   const isEdit = Boolean(initial);
@@ -78,12 +81,14 @@ function ReportForm({ type, userId, initial }: ReportFormProps) {
       categorySlug: initial?.categorySlug ?? '',
       description: initial?.description ?? '',
       identifyingCharacteristics: initial?.identifyingCharacteristics ?? '',
-      location: initial?.location ?? '',
+      campusLocation: initial ? (initial.campusLocation ?? OTHER_PLACE) : '',
+      location: initial ? splitLocation(initial.location, places.find((place) => place.slug === initial.campusLocation)?.name ?? null) : '',
       occurredOn: initial?.occurredOn ?? '',
       handedToOffice: initial?.handedToOffice ?? false,
     },
   });
 
+  const chosenPlace = useWatch({ control, name: 'campusLocation' });
   const selectedSlug = useWatch({ control, name: 'categorySlug' }) as CategorySlug | '';
   const selectedCategory = selectedSlug ? ITEM_CATEGORIES[selectedSlug] : undefined;
 
@@ -212,14 +217,13 @@ function ReportForm({ type, userId, initial }: ReportFormProps) {
           </h2>
 
           <div className={styles.pair}>
-            <TextField
+            <SelectField
               label={copy.location}
-              icon={MapPin}
-              placeholder="For example: Library, second floor"
+              placeholder="Choose a place on campus"
               required
-              maxLength={REPORT_LIMITS.location.max}
-              error={errors.location?.message}
-              {...register('location')}
+              options={[...places.map((place) => ({ value: place.slug, label: place.name })), { value: OTHER_PLACE, label: 'Somewhere else' }]}
+              error={errors.campusLocation?.message}
+              {...register('campusLocation')}
             />
             <TextField
               label={copy.date}
@@ -231,6 +235,16 @@ function ReportForm({ type, userId, initial }: ReportFormProps) {
               {...register('occurredOn')}
             />
           </div>
+
+          <TextField
+            label={chosenPlace === OTHER_PLACE ? 'Describe the place' : 'Exact spot (optional)'}
+            icon={MapPin}
+            placeholder={chosenPlace === OTHER_PLACE ? 'For example: jeepney stop outside the main gate' : 'For example: second floor, near the printers'}
+            required={chosenPlace === OTHER_PLACE}
+            maxLength={REPORT_LIMITS.spot.max}
+            error={errors.location?.message}
+            {...register('location')}
+          />
 
           {type === 'found' ? (
             <CheckboxField
@@ -290,6 +304,22 @@ function NotAvailable({ title, children }: { title: string; children: string }) 
   );
 }
 
+/** Loads the campus places first, so the form can start with them in place. */
+function ReportFormLoader(props: Omit<ReportFormProps, 'places'>) {
+  const { result, reload } = useResource(listCampusLocations);
+  if (result === null) return <PageLoader label="Loading the form" />;
+  if (!result.ok) {
+    return (
+      <div className="container" style={{ paddingBlock: 'var(--space-8)' }}>
+        <EmptyState tone="error" title="We could not load the form" action={<Button variant="secondary" onClick={reload}>Try again</Button>}>
+          {result.message}
+        </EmptyState>
+      </div>
+    );
+  }
+  return <ReportForm {...props} places={result.data} />;
+}
+
 /** Route /reports/new/:type */
 export function NewReportPage() {
   const { user } = useAuth();
@@ -301,7 +331,7 @@ export function NewReportPage() {
   if (!user) return null;
 
   // The key makes React start a fresh form when someone switches between lost and found.
-  return <ReportForm key={type} type={type} userId={user.id} />;
+  return <ReportFormLoader key={type} type={type} userId={user.id} />;
 }
 
 /** Route /reports/:id/edit */
@@ -347,5 +377,5 @@ export function EditReportPage() {
     );
   }
 
-  return <ReportForm key={report.id} type={report.type} userId={user.id} initial={report} />;
+  return <ReportFormLoader key={report.id} type={report.type} userId={user.id} initial={report} />;
 }
