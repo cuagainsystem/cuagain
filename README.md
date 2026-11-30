@@ -93,7 +93,7 @@ Until then, registration still checks that the email prefix matches the student 
 ## Design rules
 
 - No emojis. Use Lucide icons.
-- The logo is a placeholder (`LogoPlaceholder`). Swap it when the real logo is ready.
+- The logo is the red location pin with a parcel and magnifier. It is an SVG (`public/logo/cuagain-logo.svg`, mark only in `cuagain-mark.svg`), so it stays sharp at any size. The `Logo` component shows it with the CUAgain wordmark.
 - Capitol red is used sparingly. White and soft grey carry most of the interface.
 - Tokens live in `src/styles/tokens.css`. Components read those variables and never hard-code colours or sizes.
 - Fonts: **Fraunces** (headings) and **Manrope** (interface), loaded from Google Fonts in `index.html`.
@@ -103,7 +103,7 @@ Until then, registration still checks that the email prefix matches the student 
 ```
 src/
   components/
-    common/       Button, ButtonLink, PortalButton, Badge, FormNotice, Dialog, PageLoader, LogoPlaceholder ...
+    common/       Button, ButtonLink, PortalButton, Badge, FormNotice, Dialog, PageLoader, Logo ...
     forms/        TextField, TextAreaField, SelectField, CheckboxField, PasswordRequirements
     auth/         AuthShell, ProtectedRoute, NotConfiguredNotice, shared form styles
     cards/        ItemCard
@@ -514,3 +514,15 @@ Not verified: the production build has never been deployed, and nothing has run 
 ## Three separate areas
 
 The app has three shells, each with its own navigation. The public website (landing, sign in, register) uses `AppLayout` and the top navbar. Signed-in students, staff and teachers use `PortalShell` (sidebar with Workspace and Personal groups, top bar with search and bell). Administrators use `AdminShell` (Manage, Review, Monitor). Admin pages are never shown inside the student shell.
+
+
+## Welcome tutorial (onboarding)
+
+New student, staff and teacher accounts see a four-screen welcome tutorial once, at `/welcome`, after they have signed in with a verified email. It is optional:
+
+- **Skip** is in the top right of all four screens. It works at once, with no confirmation, and opens the student dashboard.
+- Skipping and finishing all four screens both save `onboarding_completed = true` on the person's profile, so it never returns on the next sign-in or on another device. The database refuses to switch the flag back off.
+- It does not replace registration, email verification or any security check. The tutorial page sits behind the same sign-in and verified-email check as the rest of the portal, and administrators never see it.
+- If the save fails, the person is still taken to the dashboard. The tutorial may then show once more on a later visit.
+
+**Set up:** run `supabase/migrations/20261130000017_onboarding.sql` in the Supabase SQL editor (it adds the `onboarding_completed` column to `profiles`). Until it is run, nobody sees the tutorial and nothing breaks. Accounts that already exist will see the tutorial once after you run it.

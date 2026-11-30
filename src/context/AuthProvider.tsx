@@ -62,6 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(() => setReloadCount((count) => count + 1), []);
 
+  const markOnboardingDone = useCallback(() => {
+    setProfileState((state) =>
+      state && state.profile ? { ...state, profile: { ...state.profile, onboarding_completed: true } } : state,
+    );
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => {
     // A result that belongs to a previous user must never be shown to the current one.
     const current = userId && profileState?.userId === userId ? profileState : null;
@@ -74,8 +80,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile: current?.profile ?? null,
       profileStatus: !userId ? 'idle' : (current?.status ?? 'loading'),
       refreshProfile,
+      markOnboardingDone,
     };
-  }, [session, loading, userId, profileState, refreshProfile]);
+  }, [session, loading, userId, profileState, refreshProfile, markOnboardingDone]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

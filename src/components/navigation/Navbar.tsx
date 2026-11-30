@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { HOME_SECTIONS, ROUTES } from '../../utils/routes';
-import { LogoPlaceholder } from '../common/LogoPlaceholder';
+import { Logo } from '../common/Logo';
 import { PortalButton } from '../common/PortalButton';
 import styles from './Navbar.module.css';
 
@@ -28,7 +28,7 @@ export function Navbar() {
     <header className={styles.navbar}>
       <div className={`container ${styles.inner}`}>
         <Link to={ROUTES.home} className={styles.brand} onClick={closeMenu}>
-          <LogoPlaceholder size="md" />
+          <Logo size="md" />
         </Link>
 
         <button

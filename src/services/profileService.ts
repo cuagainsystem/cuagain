@@ -15,9 +15,11 @@ export async function getMyProfile(userId: string): Promise<ProfileResult<MyProf
   if (!supabase) return NOT_CONFIGURED;
 
   try {
-    const [publicRes, privateRes] = await Promise.all([
+    const [publicRes, privateRes, onboardingRes] = await Promise.all([
       supabase.from('profiles').select('id, username, user_type, avatar_id, created_at').eq('id', userId).maybeSingle(),
       supabase.from('profile_private').select('student_id, email, role, status').eq('id', userId).maybeSingle(),
+      // Read on its own so a database that has not had the onboarding migration yet still lets people sign in.
+      supabase.from('profiles').select('onboarding_completed').eq('id', userId).maybeSingle(),
     ]);
 
     if (publicRes.error || privateRes.error) return FAILED;
@@ -25,7 +27,13 @@ export async function getMyProfile(userId: string): Promise<ProfileResult<MyProf
       return { ok: false, code: 'not_found', message: 'Your profile could not be found.' };
     }
 
-    return { ok: true, data: { ...(publicRes.data as PublicProfile), ...(privateRes.data as PrivateProfile) } };
+    // If the flag cannot be read, treat the tutorial as done rather than trapping someone behind it.
+    const onboardingCompleted = onboardingRes.error ? true : Boolean((onboardingRes.data as { onboarding_completed?: boolean } | null)?.onboarding_completed ?? true);
+
+    return {
+      ok: true,
+      data: { ...(publicRes.data as Omit<PublicProfile, 'onboarding_completed'>), onboarding_completed: onboardingCompleted, ...(privateRes.data as PrivateProfile) },
+    };
   } catch {
     return FAILED;
   }
@@ -57,6 +65,21 @@ export async function updateMyProfile(
     }
 
     return { ok: true, data: null };
+  } catch {
+    return FAILED;
+  }
+}
+
+/**
+ * Remembers that this person has finished or skipped the welcome tutorial.
+ * It can only ever be switched on: the database refuses to switch it back off.
+ */
+export async function completeOnboarding(userId: string): Promise<ProfileResult<null>> {
+  if (!supabase) return NOT_CONFIGURED;
+
+  try {
+    const { error } = await supabase.from('profiles').update({ onboarding_completed: true }).eq('id', userId);
+    return error ? { ok: false, code: 'failed', message: 'Could not save that yet.' } : { ok: true, data: null };
   } catch {
     return FAILED;
   }

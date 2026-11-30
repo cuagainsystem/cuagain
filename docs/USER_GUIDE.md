@@ -6,6 +6,10 @@ returns items to their real owners in a safe way.
 > School office details (fill in before publishing this guide): office name **[____]**, location **[____]**,
 > opening hours **[____]**.
 
+## The welcome tutorial
+
+The first time you sign in you see four short welcome screens. You can press **Skip** in the top right at any time, on any screen. You will not see them again, even on another device.
+
 ## Finding your way around
 
 After you sign in you land in your own portal, which is separate from the public website. The left menu has two groups.

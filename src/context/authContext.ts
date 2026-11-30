@@ -23,6 +23,8 @@ export type AuthContextValue = {
   profileStatus: ProfileStatus;
   /** Reload the profile, for example after the user edits it. */
   refreshProfile: () => void;
+  /** Shows the tutorial as done straight away, before the database round trip finishes. */
+  markOnboardingDone: () => void;
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

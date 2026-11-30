@@ -1,7 +1,9 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { PageLoader } from './components/common/PageLoader';
 import { AdminRoute } from './components/auth/AdminRoute';
+import { OnboardingGate } from './components/auth/OnboardingGate';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppLayout } from './components/navigation/AppLayout';
 import { AdminShell } from './components/shell/AdminShell';
@@ -53,6 +55,7 @@ const AdminErrorsPage = lazy(() => import('./pages/admin/AdminErrorsPage').then(
 const AdminFeedbackPage = lazy(() => import('./pages/admin/AdminFeedbackPage').then((m) => ({ default: m.AdminFeedbackPage })));
 const AdminHandoverPage = lazy(() => import('./pages/admin/AdminHandoverPage').then((m) => ({ default: m.AdminHandoverPage })));
 const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })));
+const WelcomePage = lazy(() => import('./pages/onboarding/WelcomePage').then((m) => ({ default: m.WelcomePage })));
 const DesignSystemPage = lazy(() =>
   import('./pages/design-system/DesignSystemPage').then((m) => ({ default: m.DesignSystemPage })),
 );
@@ -76,27 +79,36 @@ export default function App() {
         </Route>
 
         <Route element={<ProtectedRoute />}>
-          {/* The student portal: its own sidebar and top bar. */}
-          <Route element={<PortalShell />}>
-            <Route path={ROUTES.portal} element={<PortalPage />} />
-            <Route path={ROUTES.reports} element={<BrowsePage />} />
-            <Route path={ROUTES.myReports} element={<MyReportsPage />} />
-            <Route path={ROUTES.saved} element={<SavedPage />} />
-            <Route path={ROUTES.newReport} element={<NewReportChooserPage />} />
-            <Route path="/reports/new/:type" element={<NewReportPage />} />
-            <Route path="/reports/:id/edit" element={<EditReportPage />} />
-            <Route path="/reports/:id/claim" element={<ClaimFormPage />} />
-            <Route path="/reports/:id" element={<ReportDetailPage />} />
-            <Route path={ROUTES.myClaims} element={<MyClaimsPage />} />
-            <Route path="/claims/:id" element={<ClaimDetailPage />} />
-            <Route path={ROUTES.notifications} element={<NotificationsPage />} />
-            <Route element={<MessagesLayout />}>
-              <Route path={ROUTES.messages} element={<MessagesIndex />} />
-              <Route path="/messages/:conversationId" element={<ConversationPage />} />
+          {/* The one-time welcome tutorial. Skippable, and full screen on its own. */}
+          <Route path={ROUTES.welcome} element={
+              <Suspense fallback={<PageLoader label="Loading" />}>
+                <WelcomePage />
+              </Suspense>
+            } />
+
+          {/* The student portal: its own sidebar and top bar. New accounts see the tutorial first. */}
+          <Route element={<OnboardingGate />}>
+            <Route element={<PortalShell />}>
+              <Route path={ROUTES.portal} element={<PortalPage />} />
+              <Route path={ROUTES.reports} element={<BrowsePage />} />
+              <Route path={ROUTES.myReports} element={<MyReportsPage />} />
+              <Route path={ROUTES.saved} element={<SavedPage />} />
+              <Route path={ROUTES.newReport} element={<NewReportChooserPage />} />
+              <Route path="/reports/new/:type" element={<NewReportPage />} />
+              <Route path="/reports/:id/edit" element={<EditReportPage />} />
+              <Route path="/reports/:id/claim" element={<ClaimFormPage />} />
+              <Route path="/reports/:id" element={<ReportDetailPage />} />
+              <Route path={ROUTES.myClaims} element={<MyClaimsPage />} />
+              <Route path="/claims/:id" element={<ClaimDetailPage />} />
+              <Route path={ROUTES.notifications} element={<NotificationsPage />} />
+              <Route element={<MessagesLayout />}>
+                <Route path={ROUTES.messages} element={<MessagesIndex />} />
+                <Route path="/messages/:conversationId" element={<ConversationPage />} />
+              </Route>
+              <Route path={ROUTES.community} element={<CommunityPage />} />
+              <Route path={ROUTES.profile} element={<ProfilePage />} />
             </Route>
-            <Route path={ROUTES.community} element={<CommunityPage />} />
-            <Route path={ROUTES.profile} element={<ProfilePage />} />
-          </Route>
+            </Route>
 
           {/* The administrator dashboard: a separate shell with its own menu. */}
           <Route element={<AdminRoute />}>

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
-import { LogoPlaceholder } from '../common/LogoPlaceholder';
+import { Logo } from '../common/Logo';
 import { PageLoader } from '../common/PageLoader';
 import { isItemActive, type ShellGroup } from './shellTypes';
 import { classNames } from '../../utils/classNames';
@@ -60,7 +60,7 @@ export function AppShell({ tagline, homeTo, account, groups, sidebarFooter, page
       <aside id={navId} className={styles.sidebar} data-open={open} aria-label={label}>
         <div className={styles.sidebarHead}>
           <Link to={homeTo} className={styles.brand}>
-            <LogoPlaceholder size="md" />
+            <Logo size="md" />
           </Link>
           <p className={styles.tagline}>{tagline}</p>
           <button type="button" className={styles.closeButton} onClick={() => setOpen(false)} aria-label="Close menu">

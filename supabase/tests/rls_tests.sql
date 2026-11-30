@@ -194,6 +194,12 @@ begin
   perform t.err('profile: cannot change own id', format($q$update public.profiles set id = %L where id = auth.uid()$q$, bob), '42501');
   perform t.err('profile: cannot insert a profile directly', format($q$insert into public.profiles (id, username, user_type) values (gen_random_uuid(), 'ghost', 'student')$q$), '42501');
   perform t.err('profile: cannot delete a profile', $q$delete from public.profiles where id = auth.uid()$q$, '42501');
+  perform t.ok('onboarding: starts as not completed', (select onboarding_completed from public.profiles where id = auth.uid()) = false);
+  perform t.ok('onboarding: a user can mark their own tutorial done', t.affected($q$update public.profiles set onboarding_completed = true where id = auth.uid()$q$) = 1);
+  perform t.ok('onboarding: it is saved', (select onboarding_completed from public.profiles where id = auth.uid()) = true);
+  perform t.ok('onboarding: it cannot be switched back off', t.affected($q$update public.profiles set onboarding_completed = false where id = auth.uid()$q$) = 1
+    and (select onboarding_completed from public.profiles where id = auth.uid()) = true);
+  perform t.ok('onboarding: cannot mark someone else done', t.affected(format($q$update public.profiles set onboarding_completed = true where id = %L$q$, bob)) = 0);
   perform t.err('roles: cannot update own role directly', $q$update public.profile_private set role = 'admin' where id = auth.uid()$q$, '42501');
   perform t.err('roles: cannot update own status directly', $q$update public.profile_private set status = 'active' where id = auth.uid()$q$, '42501');
   perform t.err('roles: cannot edit own student ID', $q$update public.profile_private set student_id = '1234567' where id = auth.uid()$q$, '42501');

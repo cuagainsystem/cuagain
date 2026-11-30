@@ -26,6 +26,7 @@ export const ROUTES = {
   messages: '/messages',
   community: '/community',
   profile: '/profile',
+  welcome: '/welcome',
   newReport: '/reports/new',
 } as const;
 

@@ -14,6 +14,8 @@ export type PublicProfile = {
   user_type: ProfileUserType;
   avatar_id: string | null;
   created_at: string;
+  /** True once the person has finished or skipped the welcome tutorial. Saved on the account, so it follows them to every device. */
+  onboarding_completed: boolean;
 };
 
 /** Private account details. The database only ever returns the signed-in user's own record. */

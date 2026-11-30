@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { HOME_SECTIONS, ROUTES } from '../../utils/routes';
-import { LogoPlaceholder } from '../common/LogoPlaceholder';
+import { Logo } from '../common/Logo';
 import styles from './Footer.module.css';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -19,7 +19,7 @@ export function Footer() {
     <footer className={styles.footer}>
       <div className={`container ${styles.inner}`}>
         <div>
-          <LogoPlaceholder size="sm" />
+          <Logo size="sm" />
           <p className={styles.tagline}>Lost Something? Find It Again.</p>
         </div>
 
