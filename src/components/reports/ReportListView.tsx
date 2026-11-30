@@ -1,22 +1,23 @@
 import { useCallback, useState } from 'react';
-import { Bookmark, PackageCheck, PackageSearch, SearchX } from 'lucide-react';
+import { PackageSearch, Plus } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
 import { useSearchFilters } from '../../hooks/useSearchFilters';
 import { matchingEnabled } from '../../services/matchService';
 import { searchReports } from '../../services/reportService';
-import { reportRoutes, ROUTES } from '../../utils/routes';
+import { ROUTES } from '../../utils/routes';
 import { Button } from '../common/Button';
 import { ButtonLink } from '../common/ButtonLink';
 import { EmptyState } from '../common/EmptyState';
 import { Pagination } from '../common/Pagination';
+import { PageHeading } from '../shell/PageHeading';
+import { SubmissionsTabs } from '../shell/SubmissionsTabs';
 import { FilterBar } from './FilterBar';
 import { SearchByPhotoDialog } from './SearchByPhotoDialog';
 import { ReportGrid, ReportGridSkeleton } from './ReportGrid';
 import styles from './ReportListView.module.css';
 
 type ReportListViewProps = {
-  eyebrow: string;
   title: string;
   lead: string;
   /** Only the signed-in user's own reports. */
@@ -27,7 +28,7 @@ type ReportListViewProps = {
 };
 
 /** The shared screen behind both "Browse" and "My reports": filters, results and every loading, empty and error state. */
-export function ReportListView({ eyebrow, title, lead, mine = false, emptyTitle, emptyText }: ReportListViewProps) {
+export function ReportListView({ title, lead, mine = false, emptyTitle, emptyText }: ReportListViewProps) {
   const { user } = useAuth();
   const { filters, update, clear } = useSearchFilters();
   const [photoSearchOpen, setPhotoSearchOpen] = useState(false);
@@ -46,27 +47,17 @@ export function ReportListView({ eyebrow, title, lead, mine = false, emptyTitle,
 
   return (
     <div className={`container ${styles.page}`}>
-      <header className={styles.header}>
-        <div className={styles.headerText}>
-          <span className="eyebrow">{eyebrow}</span>
-          <h1 className={styles.title}>{title}</h1>
-          <p className={styles.lead}>{lead}</p>
-        </div>
+      <PageHeading
+        title={title}
+        lead={lead}
+        actions={
+          <ButtonLink to={ROUTES.newReport} leadingIcon={Plus}>
+            New report
+          </ButtonLink>
+        }
+      />
 
-        <div className={styles.actions}>
-          <ButtonLink to={reportRoutes.newReport('lost')} leadingIcon={SearchX}>
-            Report lost item
-          </ButtonLink>
-          {mine ? (
-            <ButtonLink to={ROUTES.saved} variant="ghost" leadingIcon={Bookmark}>
-              Saved items
-            </ButtonLink>
-          ) : null}
-          <ButtonLink to={reportRoutes.newReport('found')} variant="secondary" leadingIcon={PackageCheck}>
-            Report found item
-          </ButtonLink>
-        </div>
-      </header>
+      {mine ? <SubmissionsTabs /> : null}
 
       {matchingEnabled && photoSearchOpen ? <SearchByPhotoDialog open onClose={() => setPhotoSearchOpen(false)} /> : null}
 
@@ -110,6 +101,7 @@ export function ReportListView({ eyebrow, title, lead, mine = false, emptyTitle,
             <p className={styles.count} aria-live="polite">
               {result.data.total === 1 ? '1 report' : `${result.data.total} reports`}
             </p>
+            <h2 className="visually-hidden">Reports</h2>
             <ReportGrid reports={result.data.items} currentUserId={user?.id} />
             <Pagination page={filters.page} pageCount={result.data.pageCount} onChange={changePage} />
           </>

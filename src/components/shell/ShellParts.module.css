@@ -1,0 +1,70 @@
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.accountText {
+  min-width: 0;
+}
+
+.accountName {
+  overflow: hidden;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountCaption {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.footerLink,
+.signOut {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.footerLink:hover,
+.signOut:hover {
+  color: var(--color-text);
+}
+
+.footerLink svg,
+.signOut svg {
+  width: 18px;
+  height: 18px;
+}
+
+.signOut {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised-sm);
+  color: var(--color-primary);
+}
+
+.signOut:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.error {
+  padding-inline: var(--space-3);
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+}
+

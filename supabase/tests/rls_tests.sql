@@ -1533,6 +1533,117 @@ begin
 end $$;
 
 -- ===================================================================================
+-- 8. Stranger sweep (Phase 9): an unrelated signed-in account tries everything, on every table
+-- ===================================================================================
+do $$
+declare
+  alice uuid := t.u('2024001'); bob uuid := t.u('2024002');
+  frank uuid; r record; n bigint; v_args text; v_before jsonb := '{}'; v_after jsonb := '{}';
+  v_visible text; v_open text; v_notif uuid; v_claim uuid := 'c0000000-0000-0000-0000-0000000000f1';
+  v_found uuid := 'b0000000-0000-0000-0000-0000000000f1'; v_hidden uuid := 'b0000000-0000-0000-0000-0000000000f2';
+begin
+  perform t.back();
+  insert into auth.users (id, email, raw_user_meta_data)
+  values (gen_random_uuid(), '2024030@school.test', '{"username":"frank_stranger","student_id":"2024030","user_type":"student"}'::jsonb);
+  frank := t.u('2024030');
+
+  -- Sensitive data owned by other people, written directly so every private table has a row to protect.
+  perform t.mkreport(v_found, alice, 'found', 'others');
+  perform t.mkreport(v_hidden, alice, 'lost', 'others');
+  update public.reports set is_hidden = true where id = v_hidden;
+  insert into public.claims (id, report_id, claimant_id, explanation) values (v_claim, v_found, bob, 'Private proof only the owner knows.');
+  insert into public.claim_evidence (claim_id, uploaded_by, storage_path, mime_type, size_bytes) values (v_claim, bob, bob::text || '/' || v_claim::text || '/e.jpg', 'image/jpeg', 1000);
+  insert into public.claim_events (claim_id, to_status) values (v_claim, 'pending');
+  insert into public.handover_codes (claim_id, code) values (v_claim, repeat('ab', 32));
+  insert into public.item_embeddings (report_id, embedding, source, model) values (v_found, (select array_agg(0.1::real) from generate_series(1, 768)), 'text', 'test');
+  insert into public.embedding_usage (day, user_id, n) values (current_date, alice, 3);
+  insert into public.abuse_reports (reporter_id, kind, target_id, target_user_id, reason) values (alice, 'user', bob, bob, 'spam');
+  insert into public.user_blocks (blocker_id, blocked_id) values (alice, bob);
+  insert into public.notification_preferences (user_id) values (alice);
+  insert into public.error_logs (source, message) values ('sweep', 'secret-ish error');
+  select id into v_notif from public.notifications limit 1;
+  if v_notif is not null then
+    insert into public.email_outbox (notification_id, user_id, template) values (v_notif, alice, 'sweep');
+  end if;
+
+  -- 8a. What can the stranger read? Only tables meant to be public to signed-in users may return rows.
+  perform t.as_user(frank);
+  v_visible := '';
+  for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
+            where s.nspname = 'public' and c.relkind = 'r' order by 1 loop
+    begin
+      execute format('select count(*) from public.%I', r.relname) into n;
+    exception when others then n := 0;
+    end;
+    if n > 0 and r.relname not in ('avatars', 'campus_locations', 'categories', 'profiles', 'reports', 'item_images', 'community_messages', 'profile_private') then
+      v_visible := v_visible || r.relname || '(' || n || ') ';
+    end if;
+  end loop;
+  perform t.ok('sweep: a stranger reads no private table (saw: ' || coalesce(nullif(v_visible, ''), 'nothing') || ')', v_visible = '');
+
+  perform t.ok('sweep: a stranger sees only their own private profile record', t.rows('select 1 from public.profile_private') = 1);
+  perform t.ok('sweep: a stranger cannot see a hidden report', t.rows(format('select 1 from public.reports where id = %L', v_hidden)) = 0);
+  perform t.ok('sweep: a stranger cannot see the claim by its id', t.rows(format('select 1 from public.claims where id = %L', v_claim)) = 0);
+  perform t.ok('sweep: a stranger cannot see claim evidence by claim id', t.rows(format('select 1 from public.claim_evidence where claim_id = %L', v_claim)) = 0);
+  perform t.ok('sweep: a stranger cannot see someone else''s student ID or email',
+    t.rows($q$select 1 from public.profile_private where student_id <> '2024030' or email <> '2024030@school.test'$q$) = 0);
+  perform t.ok('sweep: public profiles expose no private columns',
+    not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles'
+                and column_name in ('student_id', 'email', 'role', 'status', 'password')));
+
+  -- 8b. What can the stranger change? Nothing that belongs to someone else.
+  perform t.back();
+  for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
+            where s.nspname = 'public' and c.relkind = 'r' order by 1 loop
+    execute format('select count(*) from public.%I', r.relname) into n;
+    v_before := v_before || jsonb_build_object(r.relname, n);
+  end loop;
+
+  perform t.as_user(frank);
+  for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
+            where s.nspname = 'public' and c.relkind = 'r' order by 1 loop
+    begin execute format('delete from public.%I', r.relname); exception when others then null; end;
+  end loop;
+  perform t.back();
+  for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
+            where s.nspname = 'public' and c.relkind = 'r' order by 1 loop
+    execute format('select count(*) from public.%I', r.relname) into n;
+    v_after := v_after || jsonb_build_object(r.relname, n);
+  end loop;
+  select string_agg(k, ', ') into v_open from jsonb_object_keys(v_before) k where v_before -> k <> v_after -> k;
+  perform t.ok('sweep: a mass delete by a stranger removes nothing anywhere (changed: ' || coalesce(v_open, 'none') || ')', v_open is null);
+
+  perform t.ok('sweep: no table lets signed-in users truncate, add references or triggers',
+    not exists (select 1 from pg_class c join pg_namespace s on s.oid = c.relnamespace
+                 where s.nspname = 'public' and c.relkind = 'r'
+                   and (has_table_privilege('authenticated', c.oid, 'truncate')
+                     or has_table_privilege('authenticated', c.oid, 'references')
+                     or has_table_privilege('authenticated', c.oid, 'trigger'))));
+
+  -- 8c. Admin-only functions refuse a student, whatever arguments are sent.
+  perform t.as_user(frank);
+  for r in select p.oid, p.proname, pg_get_function_identity_arguments(p.oid) as args
+             from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+            where s.nspname = 'public' and (p.proname like 'admin\_%' or p.proname in ('set_user_role', 'set_account_status'))
+            order by 2 loop
+    select string_agg(
+             case
+               when t2.typname = 'uuid' then quote_literal(gen_random_uuid()::text) || '::uuid'
+               when t2.typname in ('int4', 'int8') then '1'
+               when t2.typname = 'bool' then 'true'
+               when t2.typname = 'jsonb' then '''{}''::jsonb'
+               when t2.typtype = 'e' then quote_literal((select enumlabel from pg_enum where enumtypid = t2.oid order by enumsortorder limit 1)) || '::' || format_type(t2.oid, null)
+               else '''x''' end, ', ' order by a.ord)
+      into v_args
+      from pg_proc p2, unnest(p2.proargtypes::oid[]) with ordinality a(oid, ord) join pg_type t2 on t2.oid = a.oid
+     where p2.oid = r.oid;
+    perform t.err('sweep: a student is refused ' || r.proname || '(' || r.args || ')',
+                  format('select public.%I(%s)', r.proname, coalesce(v_args, '')), '42501');
+  end loop;
+  perform t.back();
+end $$;
+
+-- ===================================================================================
 -- Summary
 -- ===================================================================================
 select count(*) filter (where ok) as passed, count(*) filter (where not ok) as failed, count(*) as total from t.results;

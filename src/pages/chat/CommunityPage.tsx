@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flag, Trash2 } from 'lucide-react';
+import { Flag, ShieldCheck, Trash2 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Dialog } from '../../components/common/Dialog';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -80,11 +80,11 @@ export function CommunityPage() {
   }
 
   return (
-    <div className={`container ${styles.page}`}>
+    <div className={`container ${styles.communityPage}`}>
       <header className={styles.header}>
         <div className={styles.headerText}>
-          <h1 className={styles.title}>Community</h1>
-          <p className={styles.lead}>A shared space for Capitol University. Be kind, and never post private details such as phone numbers.</p>
+          <h1 className={styles.title}>Community Chat</h1>
+          <p className={styles.lead}>A shared space for Capitol University to help each other find lost items.</p>
         </div>
       </header>
 
@@ -97,6 +97,7 @@ export function CommunityPage() {
           {result.message}
         </EmptyState>
       ) : (
+        <div className={styles.communityGrid}>
         <div className={styles.chat}>
           <div className={styles.thread} role="log" aria-label="Community messages" aria-live="polite">
             {visible.length === 0 ? <p className={styles.empty}>No messages yet. Start the conversation.</p> : null}
@@ -138,6 +139,17 @@ export function CommunityPage() {
             <div ref={endRef} />
           </div>
           <MessageComposer label="Message the community" placeholder="Write a message" maxLength={MESSAGE_LIMITS.community} onSend={send} />
+        </div>
+        <aside className={styles.guidelines} aria-labelledby="guidelines-title">
+          <ShieldCheck aria-hidden="true" />
+          <h2 id="guidelines-title" className={styles.cardTitle}>Community guidelines</h2>
+          <ul>
+            <li>Be kind and respectful to everyone.</li>
+            <li>Never post phone numbers, addresses or ID details.</li>
+            <li>Use Report on anything that looks unsafe.</li>
+            <li>For a specific item, message its poster instead.</li>
+          </ul>
+        </aside>
         </div>
       )}
 

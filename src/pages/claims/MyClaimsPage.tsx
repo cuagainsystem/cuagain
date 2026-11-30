@@ -4,6 +4,8 @@ import { Button } from '../../components/common/Button';
 import { ButtonLink } from '../../components/common/ButtonLink';
 import { EmptyState } from '../../components/common/EmptyState';
 import { PageLoader } from '../../components/common/PageLoader';
+import { PageHeading } from '../../components/shell/PageHeading';
+import { SubmissionsTabs } from '../../components/shell/SubmissionsTabs';
 import { ClaimList } from '../../components/claims/ClaimList';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
@@ -19,10 +21,8 @@ export function MyClaimsPage() {
 
   return (
     <div className={`container ${styles.page} ${styles.narrow}`}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>My claims</h1>
-        <p className={styles.lead}>Items you asked to claim, and where each request stands.</p>
-      </header>
+      <PageHeading title="My submissions" lead="Items you asked to claim, and where each request stands." />
+      <SubmissionsTabs />
 
       {result === null ? (
         <PageLoader label="Loading your claims" />

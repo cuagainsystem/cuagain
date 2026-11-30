@@ -25,6 +25,8 @@ export const ROUTES = {
   notifications: '/notifications',
   messages: '/messages',
   community: '/community',
+  profile: '/profile',
+  newReport: '/reports/new',
 } as const;
 
 /** Routes that need an id or a type are built with these helpers. */

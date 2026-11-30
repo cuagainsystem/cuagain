@@ -2,6 +2,8 @@ import { Bookmark } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { ButtonLink } from '../../components/common/ButtonLink';
 import { EmptyState } from '../../components/common/EmptyState';
+import { PageHeading } from '../../components/shell/PageHeading';
+import { SubmissionsTabs } from '../../components/shell/SubmissionsTabs';
 import { ReportGrid, ReportGridSkeleton } from '../../components/reports/ReportGrid';
 import listStyles from '../../components/reports/ReportListView.module.css';
 import { useAuth } from '../../hooks/useAuth';
@@ -16,13 +18,8 @@ export function SavedPage() {
 
   return (
     <div className={`container ${listStyles.page}`}>
-      <header className={listStyles.header}>
-        <div className={listStyles.headerText}>
-          <span className="eyebrow">Your list</span>
-          <h1 className={listStyles.title}>Saved items</h1>
-          <p className={listStyles.lead}>Reports you are keeping an eye on. We tell you in the app when one of them changes status.</p>
-        </div>
-      </header>
+      <PageHeading title="My submissions" lead="Reports you are keeping an eye on. We tell you in the app when one of them changes status." />
+      <SubmissionsTabs />
 
       <section aria-label="Saved reports" className={listStyles.results}>
         {result === null ? (

@@ -20,7 +20,7 @@ import { messageRoutes, reportRoutes } from '../../utils/routes';
 type Tab = 'conversations' | 'requests';
 const LIVE = [{ table: 'messages' }, { table: 'message_requests' }, { table: 'conversations' }] as const;
 
-export function MessagesPage() {
+export function MessagesPage({ activeId }: { activeId?: string }) {
   const { user } = useAuth();
   const userId = user?.id ?? '';
   const navigate = useNavigate();
@@ -61,14 +61,7 @@ export function MessagesPage() {
   const outgoing = requests?.outgoing ?? [];
 
   return (
-    <div className={`container ${styles.page}`}>
-      <header className={styles.header}>
-        <div className={styles.headerText}>
-          <h1 className={styles.title}>Messages</h1>
-          <p className={styles.lead}>Private conversations about lost and found items.</p>
-        </div>
-      </header>
-
+    <div className={styles.listPane}>
       <div className={styles.tabs} role="tablist" aria-label="Message folders">
         <button type="button" role="tab" className={styles.tab} aria-selected={tab === 'conversations'} onClick={() => selectTab('conversations')}>
           Conversations
@@ -96,7 +89,7 @@ export function MessagesPage() {
           <ul className={styles.rows}>
             {result.data.conversations.map((c) => (
               <li key={c.id}>
-                <Link to={messageRoutes.thread(c.id)} className={styles.row} data-unread={c.unreadCount > 0}>
+                <Link to={messageRoutes.thread(c.id)} className={styles.row} data-unread={c.unreadCount > 0} aria-current={c.id === activeId ? 'page' : undefined}>
                   <UserDot name={c.otherUsername} />
                   <span className={styles.rowMain}>
                     <span className={styles.rowTitle}>{c.otherUsername}</span>

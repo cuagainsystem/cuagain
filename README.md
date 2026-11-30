@@ -55,7 +55,7 @@ The school email domain is a separate setting, see "Email domain" below.
 | `/portal` | Signed-in placeholder (signed-out visitors are sent to `/login` and brought back after) |
 | `/design-system` | Living documentation of every token and component, plus roadmap progress |
 
-The navbar's **Student Web Portal** button goes to `/login` when signed out and to `/portal` when signed in.
+The public navbar's **Student Web Portal** button goes to `/login` when signed out and to `/portal` when signed in.
 
 ## Registration rules (from the roadmap)
 
@@ -107,7 +107,8 @@ src/
     forms/        TextField, TextAreaField, SelectField, CheckboxField, PasswordRequirements
     auth/         AuthShell, ProtectedRoute, NotConfiguredNotice, shared form styles
     cards/        ItemCard
-    navigation/   AppLayout, Navbar, Footer, ScrollToHash
+    navigation/   AppLayout (public site), Navbar, Footer, ScrollToHash
+    shell/        AppShell, PortalShell (students and staff), AdminShell, PageHeading, SubmissionsTabs
   config/         env.ts (public settings read from .env.local)
   context/        AuthProvider (keeps the session and the user's profile and role in sync)
   services/       supabaseClient, authService (sign-in, sign-up, reset), profileService (profile and avatars)
@@ -147,7 +148,7 @@ Easiest way, no tools needed:
 
 1. Open your Supabase project, then **SQL Editor, New query**.
 2. Open each file in `supabase/migrations`, in number order (`...000001` first, `...000007` last). Paste it in and click **Run**. Wait for "Success" before the next one.
-3. Open **Table Editor**. You should see 19 tables, and each one shows "RLS enabled".
+3. Open **Table Editor**. You should see 28 tables, and each one shows "RLS enabled".
 
 If you use the Supabase CLI instead: `supabase link`, then `supabase db push`.
 
@@ -230,7 +231,7 @@ Routes (all need sign-in):
 
 | Route | What it is |
 | --- | --- |
-| `/portal` | Dashboard: quick actions, your numbers, newest found and lost items, claims and notifications |
+| `/portal` | Overview: welcome card, your numbers, newest reports, claims and notices (student portal shell) |
 | `/reports` | Browse and search every report |
 | `/my-reports` | Your own reports |
 | `/reports/new/lost`, `/reports/new/found` | Report forms |
@@ -425,7 +426,7 @@ Photo matching is covered in part 3 below.
 
 ## Phase 8, part 2: saved reports and feedback
 
-**Saved reports.** On any report that is not yours, **Save this report** adds it to your **Saved items** (open My reports, then Saved items). When a saved report changes status (for example it becomes claimed or is returned), you get an in-app notice that links to it. These notices are not emailed. You cannot save a hidden report, and a suspended account gets no notices.
+**Saved reports.** On any report that is not yours, **Save this report** adds it to your **Saved items** (open My submissions, then Saved items). When a saved report changes status (for example it becomes claimed or is returned), you get an in-app notice that links to it. These notices are not emailed. You cannot save a hidden report, and a suspended account gets no notices.
 
 **Feedback.** After a handover is complete, the owner sees a "How did it go?" card on the claim: a 1 to 5 star rating, an optional issue type and an optional comment, once per claim. Only administrators can read it. **Admin, Feedback** shows the number of responses, the average rating, the ratings spread and a "Recurring issues" chart, with a filter for low ratings (1 to 2) and a link to each claim.
 
@@ -451,8 +452,65 @@ It runs on Cloudflare Workers AI (`@cf/google/embeddinggemma-2`, free daily allo
 | Works on your real project | **Not verified.** Migrations 14 and 15 must be applied, the Worker deployed, and `VITE_EMBEDDER_URL` set. The Worker has never run against the real model, so accuracy is unmeasured and the two cut-offs in `src/utils/matching.ts` are placeholders until you run `scripts/eval-matching.mjs` on real photos |
 
 
+## Phase 9, part 1: live security and performance check
+
+Read-only check of the real Supabase project with its built-in advisors (nothing was changed there).
+
+| Finding | Verdict |
+| --- | --- |
+| Tables `embedding_usage`, `item_embeddings`, `handover_codes` have RLS and no policy | Intentional: nobody can read them directly, only the checked functions can |
+| Anonymous users can run `log_client_error` | Intentional and limited: the function cleans the text, hides emails and tokens, and drops entries above 30 a minute or 300 an hour |
+| 32 functions callable by signed-in users | Expected: every one checks who is calling inside, and the 513 database checks test this |
+| Leaked password protection is off | **Needs you:** Supabase dashboard, Authentication, Password security. It may need a paid Supabase plan; if it does, the password rules in the app still apply |
+| 16 foreign keys without an index | Fixed in migration 16 (`20261130000016_fk_indexes.sql`). Run it in the SQL editor; it is safe to run twice |
+| 23 unused indexes | Ignore for now: the project has no traffic yet. Check again after real use |
+
+The live project has no reports yet and one profile, so no real flow has been exercised there. Phase 9 still needs the account-by-account tests from the roadmap on the real project.
+
+## Phase 9, part 2: stranger sweep
+
+A new section in the database tests (`supabase/tests/rls_tests.sql`, section 8) acts like an unrelated student who tries everything, on **every** table, so a table added in future cannot quietly leak:
+
+- reads every table and fails if any private table returns a row (claims, evidence, handover codes, vectors, logs, email queue, blocks, abuse reports and so on);
+- checks the stranger cannot open a hidden report, a claim or its evidence by ID, nor see another person's student ID or email;
+- runs a mass `delete` on every table and checks no table lost a row;
+- checks no table allows truncate, references or triggers for signed-in users;
+- calls every admin function with made-up arguments and checks a student is refused each time.
+
+I proved it can fail by deliberately opening a leak and removing an admin check: both were caught, then removed. Result: 538 database checks, 0 failed.
+
+Still to do in Phase 9, on your real project (these cannot be done from here): the same account-by-account test through the real app with separate student, staff, teacher, admin and signed-out accounts; changing IDs in URLs; uploading oversized and wrong-type files; Brevo and Worker failure behaviour; backups.
+
+## Phase 9, part 3: accessibility and release readiness
+
+- An automated accessibility scan (axe-core, WCAG 2.1 A/AA plus best practices) over 28 screens (public, student and admin) first found 4 issues: low-contrast placeholder logo text, a link name that did not match its visible text, a skipped heading level on report lists, and a claim page with no main heading. All are fixed and the scan now reports **0 violations**. Automated scans catch only part of what matters: keyboard-only and screen-reader use still need a human check.
+- Secret scan of the source and the whole git history: no keys, tokens or `.env` files committed.
+- Production build passes; no leftover `console.log` or `debugger`.
+
+## Phase 10: deployment kit
+
+Done here: security headers and a content security policy (`public/_headers`, tested against the full browser suites with no blocked requests), install-to-home-screen manifest and placeholder icons, Node version pin, one-paste database setup (`supabase/production_schema.sql`, rebuilt with `bash scripts/build-schema.sh`), and the documents below.
+
+**What only you can do** (accounts, domain, secrets): everything in `docs/DEPLOYMENT.md`.
+
+| Document | For |
+| --- | --- |
+| `docs/DEPLOYMENT.md` | You: GitHub, production Supabase, Hostinger and Cloudflare domain, Pages, Brevo, Worker, first admin, live test checklist |
+| `docs/BACKUP_RECOVERY.md` | You: backups, restore, rollback, leaked keys |
+| `docs/USER_GUIDE.md` | Students, staff, teachers (fill in the office details) |
+| `docs/ADMIN_GUIDE.md` | Administrators |
+| `docs/TECHNICAL.md` | Developers: structure, security model, tests, limits |
+| `docs/PHASE6_EMAIL_SETUP.md`, `docs/PHASE8_MATCHING_SETUP.md` | Email and matching setup detail |
+
+Not verified: the production build has never been deployed, and nothing has run against a real Supabase project with real users.
+
 ## Before Phase 8
 
 - Run the Phase 5 and Phase 6 checklists on your real project.
 - Follow `docs/PHASE6_EMAIL_SETUP.md` (Brevo account, function, secrets, webhook).
 - Confirm the approved school email domain with the university and set it.
+
+
+## Three separate areas
+
+The app has three shells, each with its own navigation. The public website (landing, sign in, register) uses `AppLayout` and the top navbar. Signed-in students, staff and teachers use `PortalShell` (sidebar with Workspace and Personal groups, top bar with search and bell). Administrators use `AdminShell` (Manage, Review, Monitor). Admin pages are never shown inside the student shell.

@@ -16,7 +16,7 @@ export const ROADMAP_PHASES: RoadmapPhase[] = [
   { number: 5, title: 'Claims and item recovery', group: 'Essential', state: 'done' },
   { number: 6, title: 'Chat and notifications', group: 'Second', state: 'done' },
   { number: 7, title: 'Admin dashboard and monitoring', group: 'Second', state: 'done' },
-  { number: 8, title: 'Image matching and advanced tools', group: 'Advanced', state: 'current' },
-  { number: 9, title: 'Security and quality assurance', group: 'Before launch', state: 'upcoming' },
-  { number: 10, title: 'Deployment and handover', group: 'Before launch', state: 'upcoming' },
+  { number: 8, title: 'Image matching and advanced tools', group: 'Advanced', state: 'done' },
+  { number: 9, title: 'Security and quality assurance', group: 'Before launch', state: 'done' },
+  { number: 10, title: 'Deployment and handover', group: 'Before launch', state: 'current' },
 ];

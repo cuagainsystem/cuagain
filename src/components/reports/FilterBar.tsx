@@ -12,7 +12,7 @@ import { TextField } from '../forms/TextField';
 import styles from './FilterBar.module.css';
 
 const TYPE_OPTIONS = [
-  { value: '', label: 'All' },
+  { value: '', label: 'All reports' },
   { value: 'lost', label: 'Lost' },
   { value: 'found', label: 'Found' },
 ] as const;
@@ -39,8 +39,8 @@ type FilterBarProps = {
 };
 
 export function FilterBar({ filters, onChange, onClear, onPhotoSearch }: FilterBarProps) {
-  const advancedCount = [filters.categorySlug, filters.status, filters.location, filters.from, filters.to].filter(Boolean).length;
-  const hasAnyFilter = advancedCount > 0 || Boolean(filters.query) || Boolean(filters.type) || filters.sort !== 'newest';
+  const advancedCount = [filters.status, filters.location, filters.from, filters.to].filter(Boolean).length;
+  const hasAnyFilter = advancedCount > 0 || Boolean(filters.query) || Boolean(filters.type) || Boolean(filters.categorySlug) || filters.sort !== 'newest';
   const [moreOpen, setMoreOpen] = useState(advancedCount > 0);
 
   const queryBox = useUrlBackedText(filters.query, (query) => onChange({ query }), TYPING_DELAY_MS);
@@ -58,6 +58,16 @@ export function FilterBar({ filters, onChange, onClear, onPhotoSearch }: FilterB
             value={queryBox.text}
             maxLength={100}
             onChange={(event) => queryBox.onChange(event.target.value)}
+          />
+        </div>
+
+        <div className={styles.category}>
+          <SelectField
+            label="Category"
+            placeholder="All categories"
+            value={filters.categorySlug}
+            options={CATEGORY_OPTIONS}
+            onChange={(event) => onChange({ categorySlug: event.target.value as CategorySlug | '' })}
           />
         </div>
 
@@ -98,13 +108,6 @@ export function FilterBar({ filters, onChange, onClear, onPhotoSearch }: FilterB
         </summary>
 
         <div className={styles.moreGrid}>
-          <SelectField
-            label="Category"
-            placeholder="All categories"
-            value={filters.categorySlug}
-            options={CATEGORY_OPTIONS}
-            onChange={(event) => onChange({ categorySlug: event.target.value as CategorySlug | '' })}
-          />
           <SelectField
             label="Status"
             placeholder="Any status"

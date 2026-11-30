@@ -4,6 +4,8 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AdminRoute } from './components/auth/AdminRoute';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppLayout } from './components/navigation/AppLayout';
+import { AdminShell } from './components/shell/AdminShell';
+import { PortalShell } from './components/shell/PortalShell';
 import { HomePage } from './pages/landing/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ROUTES } from './utils/routes';
@@ -36,11 +38,13 @@ const ReportDetailPage = lazy(() =>
   import('./pages/reports/ReportDetailPage').then((m) => ({ default: m.ReportDetailPage })),
 );
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
-const MessagesPage = lazy(() => import('./pages/messages/MessagesPage').then((m) => ({ default: m.MessagesPage })));
 const ConversationPage = lazy(() => import('./pages/messages/ConversationPage').then((m) => ({ default: m.ConversationPage })));
 const CommunityPage = lazy(() => import('./pages/chat/CommunityPage').then((m) => ({ default: m.CommunityPage })));
 const AdminAbusePage = lazy(() => import('./pages/admin/AdminAbusePage').then((m) => ({ default: m.AdminAbusePage })));
-const AdminLayout = lazy(() => import('./pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })));
+const ProfilePage = lazy(() => import('./pages/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const NewReportChooserPage = lazy(() => import('./pages/reports/NewReportChooserPage').then((m) => ({ default: m.NewReportChooserPage })));
+const MessagesLayout = lazy(() => import('./pages/messages/MessagesLayout').then((m) => ({ default: m.MessagesLayout })));
+const MessagesIndex = lazy(() => import('./pages/messages/MessagesLayout').then((m) => ({ default: m.MessagesIndex })));
 const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage })));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })));
 const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })));
@@ -58,37 +62,45 @@ export default function App() {
 
   return (
     <ErrorBoundary resetKey={pathname}>
-    <Routes>
-      <Route element={<AppLayout />}>
-        {/* Public pages */}
-        <Route path={ROUTES.home} element={<HomePage />} />
-        <Route path={ROUTES.designSystem} element={<DesignSystemPage />} />
+      <Routes>
+        {/* The public website: landing page, sign in and account pages. */}
+        <Route element={<AppLayout />}>
+          <Route path={ROUTES.home} element={<HomePage />} />
+          <Route path={ROUTES.designSystem} element={<DesignSystemPage />} />
+          <Route path={ROUTES.login} element={<LoginPage />} />
+          <Route path={ROUTES.register} element={<RegisterPage />} />
+          <Route path={ROUTES.verifyEmail} element={<VerifyEmailPage />} />
+          <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
+          <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
 
-        {/* Account pages */}
-        <Route path={ROUTES.login} element={<LoginPage />} />
-        <Route path={ROUTES.register} element={<RegisterPage />} />
-        <Route path={ROUTES.verifyEmail} element={<VerifyEmailPage />} />
-        <Route path={ROUTES.forgotPassword} element={<ForgotPasswordPage />} />
-        <Route path={ROUTES.resetPassword} element={<ResetPasswordPage />} />
-
-        {/* Signed-in pages */}
         <Route element={<ProtectedRoute />}>
-          <Route path={ROUTES.portal} element={<PortalPage />} />
-          <Route path={ROUTES.reports} element={<BrowsePage />} />
-          <Route path={ROUTES.myReports} element={<MyReportsPage />} />
-          <Route path={ROUTES.saved} element={<SavedPage />} />
-          <Route path="/reports/new/:type" element={<NewReportPage />} />
-          <Route path="/reports/:id/edit" element={<EditReportPage />} />
-          <Route path="/reports/:id/claim" element={<ClaimFormPage />} />
-          <Route path="/reports/:id" element={<ReportDetailPage />} />
-          <Route path={ROUTES.myClaims} element={<MyClaimsPage />} />
-          <Route path="/claims/:id" element={<ClaimDetailPage />} />
-          <Route path={ROUTES.notifications} element={<NotificationsPage />} />
-          <Route path={ROUTES.messages} element={<MessagesPage />} />
-          <Route path="/messages/:conversationId" element={<ConversationPage />} />
-          <Route path={ROUTES.community} element={<CommunityPage />} />
+          {/* The student portal: its own sidebar and top bar. */}
+          <Route element={<PortalShell />}>
+            <Route path={ROUTES.portal} element={<PortalPage />} />
+            <Route path={ROUTES.reports} element={<BrowsePage />} />
+            <Route path={ROUTES.myReports} element={<MyReportsPage />} />
+            <Route path={ROUTES.saved} element={<SavedPage />} />
+            <Route path={ROUTES.newReport} element={<NewReportChooserPage />} />
+            <Route path="/reports/new/:type" element={<NewReportPage />} />
+            <Route path="/reports/:id/edit" element={<EditReportPage />} />
+            <Route path="/reports/:id/claim" element={<ClaimFormPage />} />
+            <Route path="/reports/:id" element={<ReportDetailPage />} />
+            <Route path={ROUTES.myClaims} element={<MyClaimsPage />} />
+            <Route path="/claims/:id" element={<ClaimDetailPage />} />
+            <Route path={ROUTES.notifications} element={<NotificationsPage />} />
+            <Route element={<MessagesLayout />}>
+              <Route path={ROUTES.messages} element={<MessagesIndex />} />
+              <Route path="/messages/:conversationId" element={<ConversationPage />} />
+            </Route>
+            <Route path={ROUTES.community} element={<CommunityPage />} />
+            <Route path={ROUTES.profile} element={<ProfilePage />} />
+          </Route>
+
+          {/* The administrator dashboard: a separate shell with its own menu. */}
           <Route element={<AdminRoute />}>
-            <Route element={<AdminLayout />}>
+            <Route element={<AdminShell />}>
               <Route path={ROUTES.admin} element={<AdminOverviewPage />} />
               <Route path={ROUTES.adminUsers} element={<AdminUsersPage />} />
               <Route path={ROUTES.adminReports} element={<AdminReportsPage />} />
@@ -104,10 +116,7 @@ export default function App() {
             </Route>
           </Route>
         </Route>
-
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+      </Routes>
     </ErrorBoundary>
   );
 }

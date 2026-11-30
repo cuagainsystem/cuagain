@@ -46,6 +46,7 @@ export function ClaimFormPage() {
   if (!result.ok) {
     return (
       <div className="container" style={{ paddingBlock: 'var(--space-8)' }}>
+        <h1 className="visually-hidden">Claim this item</h1>
         <EmptyState tone="error" title="We could not load this item" action={<Button variant="secondary" onClick={reload}>Try again</Button>}>
           {result.message}
         </EmptyState>
@@ -58,6 +59,7 @@ export function ClaimFormPage() {
   if (!report) {
     return (
       <div className="container" style={{ paddingBlock: 'var(--space-8)' }}>
+        <h1 className="visually-hidden">Claim this item</h1>
         <EmptyState icon={PackageSearch} title="Item not found" action={<ButtonLink to={ROUTES.reports} variant="secondary">Browse reports</ButtonLink>}>
           It may have been removed, or you may not have access to it.
         </EmptyState>
@@ -77,6 +79,7 @@ export function ClaimFormPage() {
   if (blocked || existing) {
     return (
       <div className="container" style={{ paddingBlock: 'var(--space-8)' }}>
+        <h1 className="visually-hidden">Claim this item</h1>
         <EmptyState
           title={existing ? 'You already claimed this item' : 'This item cannot be claimed'}
           action={

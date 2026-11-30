@@ -83,11 +83,11 @@ export function ConversationPage() {
     setReportOpen(true);
   }
 
-  if (result === null) return <div className={`container ${styles.page}`}><PageLoader label="Loading conversation" /></div>;
+  if (result === null) return <div className={styles.conversation}><PageLoader label="Loading conversation" /></div>;
 
   if (!result.ok) {
     return (
-      <div className={`container ${styles.page}`}>
+      <div className={styles.conversation}>
         <EmptyState tone="error" title="We could not load this conversation" action={<Button variant="secondary" onClick={reload}>Try again</Button>}>
           {result.message}
         </EmptyState>
@@ -97,7 +97,7 @@ export function ConversationPage() {
 
   if (!loaded) {
     return (
-      <div className={`container ${styles.page}`}>
+      <div className={styles.conversation}>
         <EmptyState title="Conversation not found" action={<ButtonLink to={ROUTES.messages}>Back to messages</ButtonLink>}>
           It may not exist, or it may belong to someone else.
         </EmptyState>
@@ -108,8 +108,8 @@ export function ConversationPage() {
   const { conversation, messages } = loaded;
 
   return (
-    <div className={`container ${styles.page}`}>
-      <Link to={ROUTES.messages} className={`${styles.linkButton} ${styles.back}`}>
+    <div className={styles.conversation}>
+      <Link to={ROUTES.messages} className={`${styles.linkButton} ${styles.back} ${styles.backMobile}`}>
         <ArrowLeft aria-hidden="true" />
         All messages
       </Link>
@@ -118,9 +118,7 @@ export function ConversationPage() {
         <div className={styles.requestHead}>
           <UserDot name={conversation.otherUsername} />
           <div className={styles.headerText}>
-            <h1 className={styles.title} style={{ fontSize: 'var(--text-2xl)' }}>
-              {conversation.otherUsername}
-            </h1>
+            <h2 className={styles.convoTitle}>{conversation.otherUsername}</h2>
             {conversation.reportId ? (
               <Link to={reportRoutes.detail(conversation.reportId)} className={styles.muted}>
                 About an item. View it

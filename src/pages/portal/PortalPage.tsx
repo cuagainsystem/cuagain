@@ -1,30 +1,36 @@
-import { useCallback, useState } from 'react';
-import { Bell, ClipboardCheck, FileText, LogOut, PackageCheck, PackageSearch, Search, SearchX } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback } from 'react';
+import { ArrowRight, Bell, ClipboardCheck, FileText, MapPinCheck, PackageSearch } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
-import { ButtonLink } from '../../components/common/ButtonLink';
 import { EmptyState } from '../../components/common/EmptyState';
 import { FormNotice } from '../../components/common/FormNotice';
+import { ReportChoiceCards } from '../../components/reports/ReportChoiceCards';
 import { ReportGrid, ReportGridSkeleton } from '../../components/reports/ReportGrid';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
-import { signOutUser } from '../../services/authService';
 import { loadDashboard, markNotificationRead, type DashboardData } from '../../services/dashboardService';
 import { success, type Result } from '../../services/result';
-import { isAdminRole, type AppRole } from '../../types/database';
 import { CLAIM_STATUS_LABELS, CLAIM_STATUS_TONES } from '../../utils/claimLabels';
 import { formatTimestamp } from '../../utils/formatDate';
-import { claimRoutes, reportRoutes, ROUTES } from '../../utils/routes';
+import { claimRoutes, ROUTES } from '../../utils/routes';
 import styles from './PortalPage.module.css';
 
-const ROLE_LABELS: Record<AppRole, string> = {
-  student: 'Student',
-  staff: 'Staff',
-  teacher: 'Teacher',
-  admin: 'Administrator',
-  super_admin: 'Super administrator',
-};
+function greeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function interleave<T>(first: T[], second: T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < Math.max(first.length, second.length); i += 1) {
+    if (i < first.length) out.push(first[i]);
+    if (i < second.length) out.push(second[i]);
+  }
+  return out;
+}
 
 function SectionError({ message }: { message: string }) {
   return <FormNotice tone="error">{message}</FormNotice>;
@@ -36,30 +42,14 @@ function SectionError({ message }: { message: string }) {
 */
 export function PortalPage() {
   const { user, profile, profileStatus, refreshProfile } = useAuth();
-  const navigate = useNavigate();
   const userId = user?.id ?? '';
 
   const load = useCallback(async (): Promise<Result<DashboardData>> => success(await loadDashboard(userId)), [userId]);
   const { result, reload } = useResource(load);
   const data = result?.ok ? result.data : null;
 
-  const [signOutError, setSignOutError] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function onSignOut() {
-    setSigningOut(true);
-    setSignOutError(null);
-
-    const signedOut = await signOutUser();
-    setSigningOut(false);
-
-    if (signedOut.ok) {
-      navigate(ROUTES.home, { replace: true });
-    } else {
-      setSignOutError(signedOut.message);
-    }
-  }
-
+  // Both lists are already newest first, so taking turns shows the latest of each kind.
+  const recent = data ? interleave(data.recentFound.ok ? data.recentFound.data : [], data.recentLost.ok ? data.recentLost.data : []).slice(0, 6) : [];
   const username = profile?.username ?? 'there';
   const unread = data?.notifications.ok ? data.notifications.data.filter((item) => !item.isRead).length : 0;
   const activeClaims = data?.claims.ok
@@ -68,30 +58,26 @@ export function PortalPage() {
 
   return (
     <div className={`container ${styles.page}`}>
-      <header className={styles.hero}>
-        <span className="eyebrow">Student Web Portal</span>
-        <h1 className={styles.title}>
-          Hello, <em>{username}</em>.
-        </h1>
-        <p className={styles.lead}>Report something you lost or found, look through what others have reported, and follow your claims.</p>
+      <div className={styles.top}>
+        <header className={styles.hero}>
+          <span className={styles.eyebrow}>A smarter way to reunite</span>
+          <h1 className={styles.title}>
+            {greeting()}, <em>{username}</em>.
+          </h1>
+          <p className={styles.lead}>Misplaced something on campus? Or found an item that needs its way home? Start here and let the community help.</p>
+          <Link to={ROUTES.reports} className={styles.heroButton}>
+            Explore item board
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </header>
 
-        <div className={styles.quick}>
-          <ButtonLink to={reportRoutes.newReport('lost')} leadingIcon={SearchX}>
-            Report lost item
-          </ButtonLink>
-          <ButtonLink to={reportRoutes.newReport('found')} variant="secondary" leadingIcon={PackageCheck}>
-            Report found item
-          </ButtonLink>
-          <ButtonLink to={ROUTES.reports} variant="secondary" leadingIcon={Search}>
-            Browse items
-          </ButtonLink>
-          {isAdminRole(profile?.role) ? (
-            <ButtonLink to={ROUTES.adminClaims} variant="secondary" leadingIcon={ClipboardCheck}>
-              Review claims
-            </ButtonLink>
-          ) : null}
+        <div className={styles.emblem} aria-hidden="true">
+          <span className={styles.emblemRing}>
+            <MapPinCheck />
+          </span>
+          <span className={styles.emblemText}>Lost · Found · Reunited</span>
         </div>
-      </header>
+      </div>
 
       {profileStatus === 'error' ? (
         <div className={styles.stack}>
@@ -135,47 +121,41 @@ export function PortalPage() {
         </div>
       </section>
 
-      <section className={styles.section} aria-labelledby="recent-found">
+      <section className={styles.section} aria-labelledby="make-report">
         <div className={styles.sectionHeader}>
-          <h2 id="recent-found" className={styles.sectionTitle}>
-            Recently found
-          </h2>
-          <Link to={`${ROUTES.reports}?type=found`} className={styles.sectionLink}>
-            See all found items
-          </Link>
+          <div>
+            <h2 id="make-report" className={styles.sectionTitle}>
+              Make a report
+            </h2>
+            <p className={styles.muted}>Choose what happened and share the details.</p>
+          </div>
         </div>
-        {data === null ? (
-          <ReportGridSkeleton count={4} />
-        ) : !data.recentFound.ok ? (
-          <SectionError message={data.recentFound.message} />
-        ) : data.recentFound.data.length === 0 ? (
-          <EmptyState icon={PackageSearch} title="Nothing found yet">
-            Found items appear here as soon as someone reports them.
-          </EmptyState>
-        ) : (
-          <ReportGrid reports={data.recentFound.data} currentUserId={userId} />
-        )}
+        <ReportChoiceCards />
       </section>
 
-      <section className={styles.section} aria-labelledby="recent-lost">
+      <section className={styles.section} aria-labelledby="recent-reports">
         <div className={styles.sectionHeader}>
-          <h2 id="recent-lost" className={styles.sectionTitle}>
-            Recently reported lost
-          </h2>
-          <Link to={`${ROUTES.reports}?type=lost`} className={styles.sectionLink}>
-            See all lost items
+          <div>
+            <h2 id="recent-reports" className={styles.sectionTitle}>
+              Recently reported
+            </h2>
+            <p className={styles.muted}>Latest updates from around campus.</p>
+          </div>
+          <Link to={ROUTES.reports} className={styles.sectionLink}>
+            See all items
+            <ArrowRight aria-hidden="true" />
           </Link>
         </div>
         {data === null ? (
           <ReportGridSkeleton count={4} />
-        ) : !data.recentLost.ok ? (
-          <SectionError message={data.recentLost.message} />
-        ) : data.recentLost.data.length === 0 ? (
-          <EmptyState icon={PackageSearch} title="No lost items reported">
-            Lost item reports appear here as soon as someone files one.
+        ) : !data.recentFound.ok && !data.recentLost.ok ? (
+          <SectionError message={data.recentFound.message} />
+        ) : recent.length === 0 ? (
+          <EmptyState icon={PackageSearch} title="Nothing reported yet">
+            New lost and found reports appear here as soon as someone files them.
           </EmptyState>
         ) : (
-          <ReportGrid reports={data.recentLost.data} currentUserId={userId} />
+          <ReportGrid reports={recent} currentUserId={userId} />
         )}
       </section>
 
@@ -258,34 +238,6 @@ export function PortalPage() {
           </Button>
         </div>
       ) : null}
-
-      {profile ? (
-        <section className={styles.accountWrap} aria-labelledby="account-heading">
-          <h2 id="account-heading" className={styles.sectionTitle}>
-            Your account
-          </h2>
-          <dl className={styles.account}>
-            <div className={styles.accountRow}>
-              <dt className={styles.accountLabel}>Signed in as</dt>
-              <dd className={styles.accountValue}>{profile.email}</dd>
-            </div>
-            <div className={styles.accountRow}>
-              <dt className={styles.accountLabel}>Student ID</dt>
-              <dd className={styles.accountValue}>{profile.student_id}</dd>
-            </div>
-            <div className={styles.accountRow}>
-              <dt className={styles.accountLabel}>Role</dt>
-              <dd className={styles.accountValue}>{ROLE_LABELS[profile.role]}</dd>
-            </div>
-          </dl>
-        </section>
-      ) : null}
-
-      {signOutError ? <FormNotice tone="error">{signOutError}</FormNotice> : null}
-
-      <Button variant="secondary" leadingIcon={LogOut} onClick={onSignOut} loading={signingOut}>
-        Sign out
-      </Button>
     </div>
   );
 }
