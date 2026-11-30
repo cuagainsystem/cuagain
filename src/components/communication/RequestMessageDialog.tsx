@@ -15,9 +15,11 @@ type RequestMessageDialogProps = {
   recipientId: string;
   recipientName: string;
   reportId: string;
+  /** Called once the backend has confirmed the request was saved. */
+  onSent?: () => void;
 };
 
-export function RequestMessageDialog({ open, onClose, userId, recipientId, recipientName, reportId }: RequestMessageDialogProps) {
+export function RequestMessageDialog({ open, onClose, userId, recipientId, recipientName, reportId, onSent }: RequestMessageDialogProps) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,8 +30,10 @@ export function RequestMessageDialog({ open, onClose, userId, recipientId, recip
     setError(null);
     const outcome = await sendMessageRequest(userId, recipientId, reportId, text);
     setSending(false);
-    if (outcome.ok) setSent(true);
-    else setError(outcome.message);
+    if (outcome.ok) {
+      setSent(true);
+      onSent?.();
+    } else setError(outcome.message);
   }
 
   return (

@@ -352,3 +352,23 @@ a.listItem:hover .itemTitle {
     padding: var(--space-5);
   }
 }
+
+button.listItem {
+  width: 100%;
+  border-width: 0 0 1px;
+  border-style: solid;
+  border-color: var(--color-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.listItem:hover .itemTitle {
+  color: var(--color-primary);
+}
+
+li:last-child > button.listItem {
+  border-bottom-width: 0;
+}

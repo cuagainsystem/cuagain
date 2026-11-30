@@ -526,3 +526,15 @@ New student, staff and teacher accounts see a four-screen welcome tutorial once,
 - If the save fails, the person is still taken to the dashboard. The tutorial may then show once more on a later visit.
 
 **Set up:** run `supabase/migrations/20261130000017_onboarding.sql` in the Supabase SQL editor (it adds the `onboarding_completed` column to `profiles`). Until it is run, nobody sees the tutorial and nothing breaks. Accounts that already exist will see the tutorial once after you run it.
+
+## Dialogs instead of page changes (polish 3)
+
+- **Item details.** Every card on Browse items and My submissions has a **View** button. It opens the full listing (photo, title, Lost or Found, category, description, identifying details, place, date, status) in a dialog over the list. Close it with the X, Escape, or a click outside. "Open full page" is still there for anyone who wants the old page. Links to `/reports/:id` still work.
+- **Request to Message.** The red button in that dialog uses the existing message-request workflow (`message_requests`). It shows "Request sent" only after the database accepts it, then turns into a disabled "Request sent" button. A second request to the same person shows the duplicate message from the database. The dialog never shows school emails or student IDs.
+- **New report.** **New report** (and Submit a report in the sidebar, and the Overview shortcuts) opens the form in a dialog with sections, required marks, a photo preview, Cancel and Publish. A failed check keeps everything typed. The Publish button is locked while saving, the dialog cannot be dismissed by a stray click while it saves, and Browse items and Overview refresh by themselves afterwards. The `/reports/new` pages still exist for direct links.
+- **Notifications.** The bell opens a small popover with the latest items. Clicking one opens a dialog with the title, time, message and one action (for example View claim or View item, which opens the item dialog right there). Opening marks it as read. The Overview and Notifications page behave the same way.
+- **Look.** All dialogs share one flat style: white surface, small natural shadow, dark translucent backdrop, no red or white glow, a short fade, and the page behind does not scroll. On a phone they fill the width and scroll inside.
+- **Landing page.** The menu is a horizontal bar from 1061px up. Below that the hamburger sits at the right end of the bar, level with the logo, and opens a panel with a dim backdrop. Tap outside or press Escape to close.
+- **Tutorial.** Text on the left, artwork on the right; stacked on a phone.
+
+Tests for this live in the browser suite `e2e14` (60 checks).

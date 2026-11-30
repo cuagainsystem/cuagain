@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import styles from './Dialog.module.css';
 
@@ -10,16 +10,30 @@ type DialogProps = {
   children?: ReactNode;
   /** Buttons shown at the bottom, usually a cancel and a confirm action. */
   footer?: ReactNode;
+  /** `lg` is for dialogs with a photo or a long form. */
+  size?: 'md' | 'lg';
+  /** Set to false when a stray click outside could throw away typing, such as a long form. */
+  dismissOnBackdrop?: boolean;
 };
 
 /*
   Uses the native <dialog> element: the browser handles focus trapping,
   the Escape key, and the backdrop, so we only sync it with the `open` prop.
 */
-export function Dialog({ open, onClose, title, description, children, footer }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, size = 'md', dismissOnBackdrop = true }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  // Content stays mounted while the closing animation plays, then is removed so a closed
+  // dialog never leaves hidden form fields or duplicate labels in the page.
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+
+  useEffect(() => {
+    if (open) return;
+    const timer = window.setTimeout(() => setMounted(false), 250);
+    return () => window.clearTimeout(timer);
+  }, [open]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -31,13 +45,13 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
 
   function handleBackdropClick(event: MouseEvent<HTMLDialogElement>) {
     // Clicks on the dialog element itself (not its content) land on the backdrop area.
-    if (event.target === event.currentTarget) onClose();
+    if (dismissOnBackdrop && event.target === event.currentTarget) onClose();
   }
 
   return (
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={size === 'lg' ? `${styles.dialog} ${styles.lg}` : styles.dialog}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
@@ -62,8 +76,8 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
         </button>
       </div>
 
-      {children ? <div className={styles.body}>{children}</div> : null}
-      {footer ? <div className={styles.footer}>{footer}</div> : null}
+      {children && mounted ? <div className={styles.body}>{children}</div> : null}
+      {footer && mounted ? <div className={styles.footer}>{footer}</div> : null}
     </dialog>
   );
 }

@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
-import { CalendarDays, MapPin } from 'lucide-react';
+import { CalendarDays, Eye, MapPin } from 'lucide-react';
 import type { ItemReport } from '../../types/report';
 import { ITEM_CATEGORIES } from '../../utils/categories';
 import { formatReportDate } from '../../utils/formatDate';
 import { ReportTypeBadge } from '../common/ReportTypeBadge';
+import { Button } from '../common/Button';
 import { StatusBadge } from '../common/StatusBadge';
 import styles from './ItemCard.module.css';
 
@@ -11,9 +12,11 @@ type ItemCardProps = {
   report: ItemReport;
   /** Where the card links to. Leave out for a non-clickable card. */
   to?: string;
+  /** When set, the card has a View button that calls this instead of leaving the page. */
+  onView?: () => void;
 };
 
-export function ItemCard({ report, to }: ItemCardProps) {
+export function ItemCard({ report, to, onView }: ItemCardProps) {
   const category = ITEM_CATEGORIES[report.categorySlug];
   const CategoryIcon = category.icon;
 
@@ -23,7 +26,7 @@ export function ItemCard({ report, to }: ItemCardProps) {
   const dateLabel = report.type === 'lost' ? 'Lost on' : 'Found on';
 
   return (
-    <article className={styles.card} data-interactive={Boolean(to)}>
+    <article className={styles.card} data-interactive={Boolean(to || onView)}>
       <div className={styles.media}>
         {showImage ? (
           <img src={report.imageUrl} alt={`Photo of ${report.title}`} loading="lazy" />
@@ -44,7 +47,7 @@ export function ItemCard({ report, to }: ItemCardProps) {
         <p className={styles.category}>{category.label}</p>
 
         <h3 className={styles.title}>
-          {to ? (
+          {to && !onView ? (
             <Link to={to} className={styles.titleLink}>
               {report.title}
             </Link>
@@ -72,6 +75,11 @@ export function ItemCard({ report, to }: ItemCardProps) {
 
         <div className={styles.footer}>
           <StatusBadge status={report.status} />
+          {onView ? (
+            <Button variant="secondary" size="sm" leadingIcon={Eye} onClick={onView} className={styles.view} aria-label={`View ${report.title}`}>
+              View
+            </Button>
+          ) : null}
         </div>
       </div>
     </article>

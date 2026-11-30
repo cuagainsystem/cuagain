@@ -80,17 +80,34 @@ export function AppShell({ tagline, homeTo, account, groups, sidebarFooter, page
                   const Icon = item.icon;
                   return (
                     <li key={item.to}>
-                      <Link
-                        to={item.to}
-                        className={classNames(styles.item, item.nested && styles.nested)}
-                        aria-current={active ? 'page' : undefined}
-                      >
-                        <span className={styles.itemIcon} aria-hidden="true">
-                          <Icon />
-                        </span>
-                        <span className={styles.itemLabel}>{item.label}</span>
-                        {item.badge ?? null}
-                      </Link>
+                      {item.onSelect ? (
+                        <button
+                          type="button"
+                          className={classNames(styles.item, item.nested && styles.nested)}
+                          onClick={() => {
+                            setOpenAt(null);
+                            item.onSelect?.();
+                          }}
+                        >
+                          <span className={styles.itemIcon} aria-hidden="true">
+                            <Icon />
+                          </span>
+                          <span className={styles.itemLabel}>{item.label}</span>
+                          {item.badge ?? null}
+                        </button>
+                      ) : (
+                        <Link
+                          to={item.to}
+                          className={classNames(styles.item, item.nested && styles.nested)}
+                          aria-current={active ? 'page' : undefined}
+                        >
+                          <span className={styles.itemIcon} aria-hidden="true">
+                            <Icon />
+                          </span>
+                          <span className={styles.itemLabel}>{item.label}</span>
+                          {item.badge ?? null}
+                        </Link>
+                      )}
                     </li>
                   );
                 })}

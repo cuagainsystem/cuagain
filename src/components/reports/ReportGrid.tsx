@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { ListedReport } from '../../types/report';
 import { ItemCard } from '../cards/ItemCard';
 import { reportRoutes } from '../../utils/routes';
+import { useReportDialogs } from './reportDialogsContext';
 import styles from './ReportGrid.module.css';
 
 type ReportGridProps = {
@@ -11,12 +12,13 @@ type ReportGridProps = {
 };
 
 export function ReportGrid({ reports, currentUserId }: ReportGridProps) {
+  const dialogs = useReportDialogs();
   return (
     <ul className={styles.grid}>
       {reports.map((report) => (
         <li key={report.id} className={styles.cell}>
           {currentUserId && report.reporterId === currentUserId ? <span className={styles.mine}>Your report</span> : null}
-          <ItemCard report={report} to={reportRoutes.detail(report.id)} />
+          <ItemCard report={report} to={reportRoutes.detail(report.id)} onView={dialogs ? () => dialogs.openReport(report.id) : undefined} />
         </li>
       ))}
     </ul>

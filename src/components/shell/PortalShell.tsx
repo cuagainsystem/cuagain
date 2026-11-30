@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Bell,
   ClipboardList,
   Globe,
   LayoutDashboard,
@@ -15,6 +14,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { useUnreadCounts } from '../../hooks/useUnreadCounts';
+import { NotificationsPopover } from '../notifications/NotificationsPopover';
+import { ReportDialogsProvider } from '../reports/ReportDialogs';
+import { useReportDialogs } from '../reports/reportDialogsContext';
 import { isAdminRole } from '../../types/database';
 import { ROUTES } from '../../utils/routes';
 import { CountBadge } from '../communication/CountBadge';
@@ -48,11 +50,12 @@ function titleFor(pathname: string): string {
 }
 
 /** The student, staff and teacher area: everything a signed-in person uses day to day. */
-export function PortalShell() {
+function PortalShellFrame() {
   const { user, profile } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const counts = useUnreadCounts(user?.id);
+  const dialogs = useReportDialogs();
   const [query, setQuery] = useState('');
 
   const username = profile?.username ?? 'Your account';
@@ -99,7 +102,13 @@ export function PortalShell() {
     {
       label: 'Personal',
       items: [
-        { to: '/reports/new', label: 'Submit a report', icon: PlusCircle, isActive: (p) => p.startsWith('/reports/new') },
+        {
+          to: '/reports/new',
+          label: 'Submit a report',
+          icon: PlusCircle,
+          isActive: (p) => p.startsWith('/reports/new'),
+          onSelect: dialogs ? () => dialogs.openNewReport() : undefined,
+        },
         { to: ROUTES.profile, label: 'My profile', icon: UserRound },
       ],
     },
@@ -142,16 +151,18 @@ export function PortalShell() {
               onChange={(event) => setQuery(event.target.value)}
             />
           </form>
-          <Link
-            to={ROUTES.notifications}
-            className={styles.bell}
-            aria-label={counts.notifications > 0 ? `Notifications, ${counts.notifications} unread` : 'Notifications'}
-          >
-            <Bell aria-hidden="true" />
-            {counts.notifications > 0 ? <span className={styles.bellCount}>{counts.notifications > 99 ? '99+' : counts.notifications}</span> : null}
-          </Link>
+          <NotificationsPopover unread={counts.notifications} />
         </>
       }
     />
+  );
+}
+
+/** The student portal frame. The report dialogs live here so every page inside it can open them. */
+export function PortalShell() {
+  return (
+    <ReportDialogsProvider>
+      <PortalShellFrame />
+    </ReportDialogsProvider>
   );
 }

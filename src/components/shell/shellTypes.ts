@@ -11,6 +11,8 @@ export type ShellItem = {
   badge?: ReactNode;
   /** Shown a step in, under the item above it (Messages sits under Community Chat). */
   nested?: boolean;
+  /** When set, the item is a button that runs this instead of going to `to` (used to open a dialog). */
+  onSelect?: () => void;
 };
 
 export type ShellGroup = {

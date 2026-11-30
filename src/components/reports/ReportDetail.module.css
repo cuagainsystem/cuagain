@@ -217,3 +217,8 @@
     gap: var(--space-1);
   }
 }
+
+/* Inside the details dialog the photo and the facts sit side by side, and stack on a phone. */
+.layoutDialog {
+  gap: var(--space-5);
+}

@@ -1,0 +1,126 @@
+.formStack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.typeChoice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+}
+
+.typeOption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.typeOption svg {
+  width: 18px;
+  height: 18px;
+}
+
+.typeOption input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.typeOption[data-checked='true'] {
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px rgba(20, 22, 30, 0.16);
+  color: var(--color-primary);
+}
+
+.typeOption:has(input:focus-visible) {
+  box-shadow: var(--shadow-focus);
+}
+
+.typeOption:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.toast {
+  position: fixed;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: min(420px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid rgba(20, 22, 30, 0.08);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow:
+    0 14px 32px -12px rgba(20, 22, 30, 0.3),
+    0 2px 8px rgba(20, 22, 30, 0.08);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  animation: slide var(--duration-base) var(--ease-out);
+}
+
+.toast > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-success, #1f7a46);
+}
+
+.toast > span {
+  flex: 1;
+}
+
+.toastAction {
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.toastClose {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.toastClose svg {
+  width: 16px;
+  height: 16px;
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

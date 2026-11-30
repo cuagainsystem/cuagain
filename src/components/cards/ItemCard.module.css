@@ -115,3 +115,22 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border);
 }
+
+.footer:has(.view) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* The whole card is the click target, with one button for keyboards and screen readers. */
+.footer .view {
+  position: static;
+}
+
+.footer .view::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}

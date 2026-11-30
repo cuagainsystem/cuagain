@@ -69,3 +69,25 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.requiredNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.requiredNote span[aria-hidden='true'] {
+  color: var(--color-primary);
+  font-weight: 800;
+}
+
+/* Inside a dialog the buttons stay in view while the form scrolls. */
+.actionsSticky {
+  position: sticky;
+  bottom: calc(-1 * var(--space-5));
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-5));
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}

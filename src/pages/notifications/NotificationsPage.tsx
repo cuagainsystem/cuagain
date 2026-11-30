@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Bell, CheckCheck, Mail, Trash2 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
+import { NotificationDialog } from '../../components/notifications/NotificationDialog';
+import type { NotificationItem } from '../../services/dashboardService';
 import { EmptyState } from '../../components/common/EmptyState';
 import { FormNotice } from '../../components/common/FormNotice';
 import { PageLoader } from '../../components/common/PageLoader';
@@ -16,7 +17,6 @@ import {
   listNotifications,
   loadPreferences,
   markAllNotificationsRead,
-  markNotificationRead,
   savePreferences,
 } from '../../services/notificationService';
 import { DEFAULT_PREFERENCES, type NotificationPreferences } from '../../types/communication';
@@ -77,6 +77,8 @@ export function NotificationsPage() {
   const { result, reload } = useLiveResource(listNotifications, LIVE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState<NotificationItem | null>(null);
+  const [shownOpen, setShownOpen] = useState(false);
 
   const unread = result && result.ok ? result.data.filter((item) => !item.isRead).length : 0;
 
@@ -91,12 +93,6 @@ export function NotificationsPage() {
     setError(null);
     await afterChange(await markAllNotificationsRead());
     setBusy(false);
-  }
-
-  async function open(id: string, isRead: boolean) {
-    if (isRead) return;
-    await markNotificationRead(id);
-    refreshUnreadCounts();
   }
 
   async function remove(id: string) {
@@ -131,28 +127,27 @@ export function NotificationsPage() {
       ) : (
         <ul className={styles.rows}>
           {result.data.map((item) => {
-            const target = item.link && item.link.startsWith('/') ? item.link : null;
-            const content = (
-              <span className={styles.rowMain}>
-                <span className={styles.rowTitle}>{item.title}</span>
-                {item.body ? <span className={styles.rowTextWrap}>{item.body}</span> : null}
-                <span className={styles.rowMeta}>
-                  {formatTimestamp(item.createdAt)}
-                  {item.isRead ? '' : ' · Unread'}
-                </span>
-              </span>
-            );
             return (
               <li key={item.id}>
                 <div className={styles.row} data-unread={!item.isRead}>
                   {item.isRead ? null : <span className={styles.dot} aria-hidden="true" />}
-                  {target ? (
-                    <Link to={target} onClick={() => void open(item.id, item.isRead)} style={{ flex: 1, minWidth: 0, color: 'inherit', textDecoration: 'none' }}>
-                      {content}
-                    </Link>
-                  ) : (
-                    content
-                  )}
+                  <button
+                    type="button"
+                    className={styles.rowButton}
+                    onClick={() => {
+                      setShown(item);
+                      setShownOpen(true);
+                    }}
+                  >
+                    <span className={styles.rowMain}>
+                      <span className={styles.rowTitle}>{item.title}</span>
+                      {item.body ? <span className={styles.rowTextWrap}>{item.body}</span> : null}
+                      <span className={styles.rowMeta}>
+                        {formatTimestamp(item.createdAt)}
+                        {item.isRead ? '' : ' · Unread'}
+                      </span>
+                    </span>
+                  </button>
                   <Button variant="ghost" size="sm" leadingIcon={Trash2} onClick={() => void remove(item.id)} aria-label={`Delete notification: ${item.title}`}>
                     Delete
                   </Button>
@@ -162,6 +157,19 @@ export function NotificationsPage() {
           })}
         </ul>
       )}
+
+      <NotificationDialog
+        item={shown}
+        open={shownOpen}
+        onClose={() => {
+          setShownOpen(false);
+          reload();
+        }}
+        onDelete={(item) => {
+          setShownOpen(false);
+          void remove(item.id);
+        }}
+      />
 
       {user ? <Preferences userId={user.id} /> : null}
 

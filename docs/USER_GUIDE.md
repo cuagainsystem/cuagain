@@ -91,3 +91,10 @@ Never send money or share passwords. CUAgain staff will never ask for your passw
 - Forgot your password: **Sign in, Forgot password**.
 - Suspicious report or message: use **Report abuse**.
 - Account suspended or any other problem: contact the school office **[____]**.
+
+## Viewing items, messaging and reporting without leaving the page
+
+- Press **View** on any card to read the whole listing in a window on top of the page. Close it with the X in the top right, the Escape key, or by clicking outside it.
+- Press **Request to Message** to ask the person who posted it for a private chat. They see a short note first and can accept or decline. You can only send one request to the same person at a time.
+- Press **New report** to report something you lost or found. Fields with a red star are required. If something is missing, your answers stay in place so you can fix it and press **Publish report** again.
+- The bell shows your latest notifications. Press one to read it in full and use the button inside it if there is one.

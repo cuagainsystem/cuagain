@@ -23,6 +23,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .link {
@@ -48,8 +51,13 @@
   margin-left: var(--space-2);
 }
 
+.scrim {
+  display: none;
+}
+
 .menuButton {
   display: none;
+  margin-left: auto;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -86,6 +94,15 @@
     display: grid;
   }
 
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: var(--navbar-height) 0 0;
+    z-index: calc(var(--z-navbar) - 1);
+    border: 0;
+    background: rgba(24, 26, 32, 0.35);
+  }
+
   .links {
     position: absolute;
     top: calc(var(--navbar-height) + var(--space-2));
@@ -98,7 +115,10 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
     background: var(--color-surface);
-    box-shadow: var(--shadow-raised-lg);
+    box-shadow: 0 18px 40px -12px rgba(20, 22, 30, 0.28), 0 2px 8px rgba(20, 22, 30, 0.08);
+    --shadow-primary: 0 1px 2px rgba(20, 22, 30, 0.18);
+    --shadow-raised-sm: none;
+    --shadow-raised: none;
     visibility: hidden;
     opacity: 0;
     transform: translateY(-8px);

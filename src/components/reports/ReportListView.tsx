@@ -15,6 +15,7 @@ import { SubmissionsTabs } from '../shell/SubmissionsTabs';
 import { FilterBar } from './FilterBar';
 import { SearchByPhotoDialog } from './SearchByPhotoDialog';
 import { ReportGrid, ReportGridSkeleton } from './ReportGrid';
+import { useReportDialogs } from './reportDialogsContext';
 import styles from './ReportListView.module.css';
 
 type ReportListViewProps = {
@@ -32,8 +33,12 @@ export function ReportListView({ title, lead, mine = false, emptyTitle, emptyTex
   const { user } = useAuth();
   const { filters, update, clear } = useSearchFilters();
   const [photoSearchOpen, setPhotoSearchOpen] = useState(false);
+  const dialogs = useReportDialogs();
+  // Goes up when a report is created or deleted in a dialog, so the list loads again by itself.
+  const version = dialogs?.version ?? 0;
 
-  const load = useCallback(() => searchReports(filters, { mine }), [filters, mine]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const load = useCallback(() => searchReports(filters, { mine }), [filters, mine, version]);
   const { result, reload } = useResource(load);
 
   const hasAnyFilter = Boolean(
@@ -51,9 +56,15 @@ export function ReportListView({ title, lead, mine = false, emptyTitle, emptyTex
         title={title}
         lead={lead}
         actions={
-          <ButtonLink to={ROUTES.newReport} leadingIcon={Plus}>
-            New report
-          </ButtonLink>
+          dialogs ? (
+            <Button leadingIcon={Plus} onClick={() => dialogs.openNewReport()}>
+              New report
+            </Button>
+          ) : (
+            <ButtonLink to={ROUTES.newReport} leadingIcon={Plus}>
+              New report
+            </ButtonLink>
+          )
         }
       />
 

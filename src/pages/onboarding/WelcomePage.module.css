@@ -27,10 +27,10 @@
 
 .card {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   grid-template-areas:
-    'art body'
-    'art footer';
+    'body art'
+    'footer art';
   grid-template-rows: 1fr auto;
   width: min(100%, 980px);
   min-height: 540px;

@@ -156,3 +156,8 @@ button {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* A modal dialog freezes the page behind it. */
+body:has(dialog[open]) {
+  overflow: hidden;
+}

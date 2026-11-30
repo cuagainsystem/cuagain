@@ -1,15 +1,17 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { ArrowRight, Bell, ClipboardCheck, FileText, MapPinCheck, PackageSearch } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/common/EmptyState';
 import { FormNotice } from '../../components/common/FormNotice';
+import { NotificationDialog } from '../../components/notifications/NotificationDialog';
+import { useReportDialogs } from '../../components/reports/reportDialogsContext';
 import { ReportChoiceCards } from '../../components/reports/ReportChoiceCards';
 import { ReportGrid, ReportGridSkeleton } from '../../components/reports/ReportGrid';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
-import { loadDashboard, markNotificationRead, type DashboardData } from '../../services/dashboardService';
+import { loadDashboard, type DashboardData, type NotificationItem } from '../../services/dashboardService';
 import { success, type Result } from '../../services/result';
 import { CLAIM_STATUS_LABELS, CLAIM_STATUS_TONES } from '../../utils/claimLabels';
 import { formatTimestamp } from '../../utils/formatDate';
@@ -44,7 +46,12 @@ export function PortalPage() {
   const { user, profile, profileStatus, refreshProfile } = useAuth();
   const userId = user?.id ?? '';
 
-  const load = useCallback(async (): Promise<Result<DashboardData>> => success(await loadDashboard(userId)), [userId]);
+  // The version goes up when a report is created or deleted in a dialog, so the overview loads again.
+  const version = useReportDialogs()?.version ?? 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const load = useCallback(async (): Promise<Result<DashboardData>> => success(await loadDashboard(userId)), [userId, version]);
+  const [shownNotification, setShownNotification] = useState<NotificationItem | null>(null);
+  const [notificationOpen, setNotificationOpen] = useState(false);
   const { result, reload } = useResource(load);
   const data = result?.ok ? result.data : null;
 
@@ -201,34 +208,29 @@ export function PortalPage() {
             <ul className={styles.list}>
               {data.notifications.data.map((item) => (
                 <li key={item.id}>
-                  {item.link && item.link.startsWith('/') ? (
-                    <Link
-                      to={item.link}
-                      className={styles.listItem}
-                      data-unread={!item.isRead}
-                      onClick={() => void markNotificationRead(item.id)}
-                    >
-                      <div>
-                        <p className={styles.itemTitle}>{item.title}</p>
-                        {item.body ? <p className={styles.itemMeta}>{item.body}</p> : null}
-                        <p className={styles.itemMeta}>{formatTimestamp(item.createdAt)}</p>
-                      </div>
-                    </Link>
-                  ) : (
-                    <div className={styles.listItem} data-unread={!item.isRead}>
-                      <div>
-                        <p className={styles.itemTitle}>{item.title}</p>
-                        {item.body ? <p className={styles.itemMeta}>{item.body}</p> : null}
-                        <p className={styles.itemMeta}>{formatTimestamp(item.createdAt)}</p>
-                      </div>
+                  <button
+                    type="button"
+                    className={styles.listItem}
+                    data-unread={!item.isRead}
+                    onClick={() => {
+                      setShownNotification(item);
+                      setNotificationOpen(true);
+                    }}
+                  >
+                    <div>
+                      <p className={styles.itemTitle}>{item.title}</p>
+                      {item.body ? <p className={styles.itemMeta}>{item.body}</p> : null}
+                      <p className={styles.itemMeta}>{formatTimestamp(item.createdAt)}</p>
                     </div>
-                  )}
+                  </button>
                 </li>
               ))}
             </ul>
           )}
         </section>
       </div>
+
+      <NotificationDialog item={shownNotification} open={notificationOpen} onClose={() => { setNotificationOpen(false); reload(); }} />
 
       {result !== null && !result.ok ? (
         <div className={styles.stack}>
