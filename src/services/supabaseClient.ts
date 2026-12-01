@@ -22,6 +22,15 @@ const monitoredFetch: typeof fetch = async (input, init) => {
   const response = await fetch(input, init);
   if (response.status >= 500) {
     try {
+      // PostgREST answers 500 for our deliberate "not found" refusals (error code P0002). The
+      // person gets the plain message, and it is not a server failure, so it stays out of the error log.
+      const refusal = await response
+        .clone()
+        .json()
+        .then((body: unknown) => typeof body === 'object' && body !== null && (body as { code?: unknown }).code === 'P0002')
+        .catch(() => false);
+      if (refusal) return response;
+
       const address = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(address);
       if (!url.pathname.includes('log_client_error')) {
