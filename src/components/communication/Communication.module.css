@@ -149,7 +149,8 @@
   cursor: pointer;
 }
 
-.tab[aria-selected='true'] {
+.tab[aria-selected='true'],
+.tab[aria-pressed='true'] {
   border-color: transparent;
   background: var(--color-primary-tint-strong);
   color: var(--color-primary);
@@ -514,4 +515,11 @@ a.row:hover {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.userDotXs {
+  width: 26px;
+  height: 26px;
+  box-shadow: none;
+  font-size: 0.625rem;
 }

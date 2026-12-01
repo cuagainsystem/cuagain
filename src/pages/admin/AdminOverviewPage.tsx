@@ -47,7 +47,7 @@ export function AdminOverviewPage() {
   const attention = [
     { icon: ClipboardCheck, label: 'Claims waiting to be reviewed', count: stats.claimsToReview, to: ROUTES.adminClaims },
     { icon: Hourglass, label: 'Found items unclaimed for more than 5 days', count: stats.unclaimedOver5Days, to: `${ROUTES.adminReports}?preset=unclaimed` },
-    { icon: Flag, label: 'Open abuse reports', count: stats.openAbuseReports, to: ROUTES.adminAbuse },
+    { icon: Flag, label: 'Open abuse reports', count: stats.openAbuseReports, to: ROUTES.adminReportedMessages },
     { icon: Bug, label: 'Unresolved errors', count: stats.openErrors, to: ROUTES.adminErrors },
     { icon: Mail, label: 'Emails that could not be sent', count: stats.emailsFailed, to: ROUTES.adminErrors },
   ].filter((item) => item.count > 0);

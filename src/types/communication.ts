@@ -20,8 +20,10 @@ export type Conversation = {
 export type ChatMessage = {
   id: string;
   senderId: string;
+  /** For a deleted message this is a fixed notice, never the original text. */
   body: string;
   createdAt: string;
+  deleted: boolean;
 };
 
 export type MessageRequest = {
@@ -42,6 +44,7 @@ export type CommunityMessage = {
   authorName: string;
   body: string;
   createdAt: string;
+  deleted: boolean;
 };
 
 export type AbuseKind = 'community_message' | 'private_message' | 'user';
@@ -55,18 +58,30 @@ export const ABUSE_REASONS: { value: AbuseReason; label: string }[] = [
   { value: 'other', label: 'Something else' },
 ];
 
+export type ReportStatus = 'open' | 'in_review' | 'dismissed' | 'resolved' | 'actioned';
+export type ReportedMessageState = 'visible' | 'deleted_by_sender' | 'removed_by_admin' | 'missing';
+
+/** One report as an administrator sees it, with everything needed to investigate it. */
 export type AbuseReportItem = {
   id: string;
   kind: AbuseKind;
   reason: AbuseReason;
   details: string | null;
+  /** The message text exactly as it was when it was reported. */
   snapshot: string | null;
-  status: 'open' | 'dismissed' | 'actioned';
+  status: ReportStatus;
+  handledNote: string | null;
+  handledAt: string | null;
+  createdAt: string;
   reporterName: string;
   targetName: string;
-  targetId: string;
-  handledNote: string | null;
-  createdAt: string;
+  targetEmail: string;
+  targetAccountStatus: string;
+  targetReportCount: number;
+  messageState: ReportedMessageState | null;
+  messageSentAt: string | null;
 };
+
+export type ReviewAction = 'start_review' | 'dismiss' | 'resolve' | 'remove_message';
 
 export const MESSAGE_LIMITS = { private: 2000, community: 500, request: 500 } as const;

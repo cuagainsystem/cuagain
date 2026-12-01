@@ -98,3 +98,9 @@ Never send money or share passwords. CUAgain staff will never ask for your passw
 - Press **Request to Message** to ask the person who posted it for a private chat. They see a short note first and can accept or decline. You can only send one request to the same person at a time.
 - Press **New report** to report something you lost or found. Fields with a red star are required. If something is missing, your answers stay in place so you can fix it and press **Publish report** again.
 - The bell shows your latest notifications. Press one to read it in full and use the button inside it if there is one.
+
+## Chat messages: delete and report
+
+- **Delete your own message:** hover it and tap the three dots (on a phone, press and hold), then choose "Delete for everyone" and confirm. Everyone sees "This message was deleted." instead.
+- **Report someone else's message:** open the same menu on their message, choose "Report message", pick a reason and send. An administrator reviews it.
+- You can never delete another person's message, even by trying.

@@ -77,7 +77,7 @@ export function ItemCard({ report, to, onView }: ItemCardProps) {
           <StatusBadge status={report.status} />
           {onView ? (
             <Button variant="secondary" size="sm" leadingIcon={Eye} onClick={onView} className={styles.view} aria-label={`View ${report.title}`}>
-              View
+              <span className={styles.viewText}>View</span>
             </Button>
           ) : null}
         </div>

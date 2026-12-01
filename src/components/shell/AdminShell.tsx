@@ -34,7 +34,7 @@ const GROUPS: ShellGroup[] = [
     label: 'Review',
     items: [
       { to: ROUTES.adminFeedback, label: 'Feedback', icon: MessageSquareText },
-      { to: ROUTES.adminAbuse, label: 'Abuse reports', icon: Flag },
+      { to: ROUTES.adminReportedMessages, label: 'Reported messages', icon: Flag },
     ],
   },
   {
@@ -55,7 +55,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/admin\/claims/, 'Claims'],
   [/^\/admin\/handover/, 'Handover'],
   [/^\/admin\/feedback/, 'Feedback'],
-  [/^\/admin\/abuse/, 'Abuse reports'],
+  [/^\/admin\/(abuse|reported-messages)/, 'Reported messages'],
   [/^\/admin\/logs/, 'Activity'],
   [/^\/admin\/errors/, 'Errors'],
   [/^\/admin\/analytics/, 'Analytics'],

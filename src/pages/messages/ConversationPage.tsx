@@ -1,22 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Ban, Flag, Undo2 } from 'lucide-react';
+import { ArrowLeft, Ban, Flag, Trash2, Undo2 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { ButtonLink } from '../../components/common/ButtonLink';
 import { EmptyState } from '../../components/common/EmptyState';
 import { FormNotice } from '../../components/common/FormNotice';
 import { PageLoader } from '../../components/common/PageLoader';
+import { DeleteMessageDialog } from '../../components/communication/DeleteMessageDialog';
+import { MessageBubble, type MessageAction } from '../../components/communication/MessageBubble';
 import { MessageComposer } from '../../components/communication/MessageComposer';
 import { ReportAbuseDialog } from '../../components/communication/ReportAbuseDialog';
 import { UserDot } from '../../components/communication/UserDot';
 import { Dialog } from '../../components/common/Dialog';
+import chat from '../../components/communication/Chat.module.css';
 import styles from '../../components/communication/Communication.module.css';
 import { useAuth } from '../../hooks/useAuth';
 import { useLiveResource } from '../../hooks/useLiveResource';
+import { CONVERSATIONS_CHANGED } from './MessagesPage';
 import { refreshUnreadCounts } from '../../hooks/useUnreadCounts';
-import { blockUser, getConversation, listMessages, markConversationRead, sendMessage, unblockUser } from '../../services/messageService';
+import { blockUser, deleteMyMessage, getConversation, listMessages, markConversationRead, sendMessage, unblockUser } from '../../services/messageService';
 import { failure, success, type Result } from '../../services/result';
 import { MESSAGE_LIMITS, type ChatMessage, type Conversation } from '../../types/communication';
+import { chatRuns } from '../../utils/chatRuns';
 import { formatTimestamp } from '../../utils/formatDate';
 import { reportRoutes, ROUTES } from '../../utils/routes';
 
@@ -45,11 +50,14 @@ export function ConversationPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [target, setTarget] = useState<ReportTarget | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [deleting, setDeleting] = useState<ChatMessage | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const loaded = result && result.ok ? result.data : null;
   const unread = loaded?.conversation.unreadCount ?? 0;
   const messageCount = loaded?.messages.length ?? 0;
+  const messageList = loaded?.messages;
+  const runs = useMemo(() => chatRuns(messageList ?? [], (m) => m.senderId, (m) => m.createdAt), [messageList]);
 
   // Opening the conversation, or receiving a message while it is open, counts as reading it.
   useEffect(() => {
@@ -76,6 +84,13 @@ export function ConversationPage() {
     setBlockOpen(false);
     if (!outcome.ok) setActionError(outcome.message);
     reload();
+  }
+
+  async function deleteForEveryone(id: string): Promise<string | null> {
+    const outcome = await deleteMyMessage('private_message', id);
+    reload();
+    window.dispatchEvent(new Event(CONVERSATIONS_CHANGED));
+    return outcome.ok ? null : outcome.message;
   }
 
   function openReport(next: Omit<ReportTarget, 'key'>) {
@@ -107,80 +122,82 @@ export function ConversationPage() {
 
   const { conversation, messages } = loaded;
 
-  return (
-    <div className={styles.conversation}>
-      <Link to={ROUTES.messages} className={`${styles.linkButton} ${styles.back} ${styles.backMobile}`}>
-        <ArrowLeft aria-hidden="true" />
-        All messages
-      </Link>
+  function actionsFor(message: ChatMessage, mine: boolean): MessageAction[] {
+    if (message.deleted) return [];
+    if (mine) return [{ label: 'Delete for everyone', icon: Trash2, danger: true, onSelect: () => setDeleting(message) }];
+    return [{ label: 'Report message', icon: Flag, onSelect: () => openReport({ kind: 'private_message', id: message.id, quote: message.body }) }];
+  }
 
-      <header className={styles.header}>
-        <div className={styles.requestHead}>
-          <UserDot name={conversation.otherUsername} />
-          <div className={styles.headerText}>
-            <h2 className={styles.convoTitle}>{conversation.otherUsername}</h2>
-            {conversation.reportId ? (
-              <Link to={reportRoutes.detail(conversation.reportId)} className={styles.muted}>
-                About an item. View it
-              </Link>
-            ) : null}
-          </div>
+  return (
+    <section className={chat.shell} aria-label={`Conversation with ${conversation.otherUsername}`}>
+      <header className={chat.bar}>
+        <Link to={ROUTES.messages} className={`${chat.iconButton} ${chat.backLink}`} aria-label="Back to all messages">
+          <ArrowLeft aria-hidden="true" />
+        </Link>
+        <UserDot name={conversation.otherUsername} size="sm" />
+        <div className={chat.barText}>
+          <h2 className={chat.barTitle}>{conversation.otherUsername}</h2>
+          {conversation.reportId ? (
+            <span className={chat.barSub}>
+              <Link to={reportRoutes.detail(conversation.reportId)}>About an item. View it</Link>
+            </span>
+          ) : null}
         </div>
-        <div className={styles.actions}>
-          <Button variant="secondary" size="sm" leadingIcon={Flag} onClick={() => openReport({ kind: 'user', id: conversation.otherUserId })}>
-            Report
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            leadingIcon={conversation.iBlocked ? Undo2 : Ban}
+        <div className={chat.barActions}>
+          <button type="button" className={chat.iconButton} aria-label={`Report ${conversation.otherUsername}`} title="Report this person" onClick={() => openReport({ kind: 'user', id: conversation.otherUserId })}>
+            <Flag aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={chat.iconButton}
+            aria-label={conversation.iBlocked ? `Unblock ${conversation.otherUsername}` : `Block ${conversation.otherUsername}`}
+            title={conversation.iBlocked ? 'Unblock' : 'Block'}
+            disabled={blocking}
             onClick={() => (conversation.iBlocked ? void toggleBlock(conversation) : setBlockOpen(true))}
-            loading={blocking && conversation.iBlocked}
           >
-            {conversation.iBlocked ? 'Unblock' : 'Block'}
-          </Button>
+            {conversation.iBlocked ? <Undo2 aria-hidden="true" /> : <Ban aria-hidden="true" />}
+          </button>
         </div>
       </header>
 
-      {actionError ? <FormNotice tone="error">{actionError}</FormNotice> : null}
-
-      <div className={styles.chat}>
-        <div className={styles.thread} role="log" aria-label={`Conversation with ${conversation.otherUsername}`} aria-live="polite">
-          {messages.length === 0 ? <p className={styles.empty}>No messages yet. Say hello.</p> : null}
-          {messages.map((message) => {
-            const mine = message.senderId === userId;
-            return (
-              <div key={message.id} className={styles.bubbleRow} data-mine={mine}>
-                {mine ? null : <UserDot name={conversation.otherUsername} size="sm" />}
-                <div className={styles.bubbleWrap}>
-                  <p className={styles.bubble}>{message.body}</p>
-                  <span className={styles.bubbleMeta}>
-                    {formatTimestamp(message.createdAt)}
-                    {mine ? null : (
-                      <button
-                        type="button"
-                        className={styles.linkButton}
-                        onClick={() => openReport({ kind: 'private_message', id: message.id, quote: message.body })}
-                        aria-label={`Report this message from ${conversation.otherUsername}`}
-                      >
-                        <Flag aria-hidden="true" />
-                        Report
-                      </button>
-                    )}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-          <div ref={endRef} />
+      {actionError ? (
+        <div className={chat.notice}>
+          <FormNotice tone="error">{actionError}</FormNotice>
         </div>
+      ) : null}
 
-        {conversation.iBlocked ? (
-          <FormNotice tone="info">You blocked this person. Unblock them to send messages again.</FormNotice>
-        ) : (
-          <MessageComposer label="Your message" placeholder="Write a message" maxLength={MESSAGE_LIMITS.private} onSend={send} />
-        )}
+      <div className={chat.thread} role="log" aria-label={`Conversation with ${conversation.otherUsername}`} aria-live="polite">
+        {messages.length === 0 ? <p className={chat.empty}>No messages yet. Say hello.</p> : null}
+        {messages.map((message, index) => {
+          const mine = message.senderId === userId;
+          return (
+            <MessageBubble
+              key={message.id}
+              mine={mine}
+              body={message.body}
+              deleted={message.deleted}
+              time={formatTimestamp(message.createdAt)}
+              avatarName={conversation.otherUsername}
+              runStart={runs[index].runStart}
+              runEnd={runs[index].runEnd}
+              showAvatar={runs[index].runEnd}
+              actions={actionsFor(message, mine)}
+              optionsLabel={mine ? 'Options for your message' : `Options for the message from ${conversation.otherUsername}`}
+            />
+          );
+        })}
+        <div ref={endRef} />
       </div>
+
+      {conversation.iBlocked ? (
+        <div className={chat.notice}>
+          <FormNotice tone="info">You blocked this person. Unblock them to send messages again.</FormNotice>
+        </div>
+      ) : (
+        <MessageComposer label="Your message" placeholder="Write a message" maxLength={MESSAGE_LIMITS.private} onSend={send} />
+      )}
+
+      <DeleteMessageDialog message={deleting} onClose={() => setDeleting(null)} onConfirm={deleteForEveryone} />
 
       <Dialog
         open={blockOpen}
@@ -210,6 +227,6 @@ export function ConversationPage() {
           title={target.kind === 'user' ? `Report ${conversation.otherUsername}` : 'Report this message'}
         />
       ) : null}
-    </div>
+    </section>
   );
 }

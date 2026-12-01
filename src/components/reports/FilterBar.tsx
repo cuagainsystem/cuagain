@@ -71,6 +71,15 @@ export function FilterBar({ filters, onChange, onClear, onPhotoSearch }: FilterB
           />
         </div>
 
+        <div className={styles.sort}>
+          <SelectField
+            label="Sort by"
+            value={filters.sort}
+            options={SORT_OPTIONS}
+            onChange={(event) => onChange({ sort: event.target.value as ReportSort })}
+          />
+        </div>
+
         <Button
           variant="secondary"
           leadingIcon={Camera}
@@ -90,15 +99,6 @@ export function FilterBar({ filters, onChange, onClear, onPhotoSearch }: FilterB
           options={TYPE_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
           onChange={(type) => onChange({ type })}
         />
-
-        <div className={styles.sort}>
-          <SelectField
-            label="Sort by"
-            value={filters.sort}
-            options={SORT_OPTIONS}
-            onChange={(event) => onChange({ sort: event.target.value as ReportSort })}
-          />
-        </div>
       </div>
 
       <details className={styles.more} open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>

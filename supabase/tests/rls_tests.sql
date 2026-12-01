@@ -894,13 +894,112 @@ begin
   perform t.ok('abuse: administrators see all reports', t.rows('select 1 from public.abuse_reports') = 3);
   perform t.ok('abuse: the reported private message is kept as a snapshot', (select snapshot from public.abuse_reports where kind = 'private_message') = 'Hi, is the blue bottle yours?');
   perform t.ok('abuse: administrators still cannot read private chats', t.rows('select 1 from public.messages') = 0);
-  perform t.ok('abuse: administrators are notified', t.rows($q$select 1 from public.notifications where type = 'abuse_report' and link = '/admin/abuse'$q$) = 3);
+  perform t.ok('abuse: administrators are notified', t.rows($q$select 1 from public.notifications where type = 'abuse_report' and link = '/admin/reported-messages'$q$) = 3);
   select id into v_report from public.abuse_reports where kind = 'user';
   perform t.err('abuse: invalid outcome', format($q$select public.admin_resolve_abuse_report(%L, 'deleted')$q$, v_report), '23514');
   perform t.works('abuse: admin dismisses a report', format($q$select public.admin_resolve_abuse_report(%L, 'dismissed', 'No evidence')$q$, v_report));
   perform t.err('abuse: a handled report cannot be handled again', format($q$select public.admin_resolve_abuse_report(%L, 'actioned')$q$, v_report), 'P0002');
   perform t.ok('abuse: outcome and handler are recorded', (select status = 'dismissed' and handled_by = adm and handled_note = 'No evidence' and handled_at is not null from public.abuse_reports where id = v_report));
   perform t.back();
+
+  -- Delete for everyone, and the review flow for reported messages
+  declare
+    v_c_alice uuid; v_c_bob uuid; v_p_other uuid; v_other uuid; v_rep uuid; v_rep2 uuid; v_rep3 uuid;
+  begin
+    perform t.as_user(alice);
+    insert into public.community_messages (author_id, body) values (alice, 'Alice deletes this later') returning id into v_c_alice;
+    perform t.back();
+    perform t.as_user(bob);
+    insert into public.community_messages (author_id, body) values (bob, 'Rude words from Bob') returning id into v_c_bob;
+    perform t.err('delete: someone else cannot delete a community message', format($q$select public.delete_my_message('community_message', %L)$q$, v_c_alice), '42501');
+    perform t.err('delete: no direct edit of a community message', format($q$update public.community_messages set body = 'x' where id = %L$q$, v_c_bob), '42501');
+    perform t.err('delete: unknown kind', format($q$select public.delete_my_message('everything', %L)$q$, v_c_bob), '23514');
+    perform t.back();
+    perform t.as_anon();
+    perform t.err('delete: anonymous visitors cannot delete', format($q$select public.delete_my_message('community_message', %L)$q$, v_c_alice), '42501');
+    perform t.back();
+
+    perform t.as_user(alice);
+    perform t.works('delete: the author deletes a community message for everyone', format($q$select public.delete_my_message('community_message', %L)$q$, v_c_alice));
+    perform t.err('delete: deleting twice is refused', format($q$select public.delete_my_message('community_message', %L)$q$, v_c_alice), '23514');
+    perform t.err('delete: a deleted message cannot be reported', format($q$select public.report_abuse('community_message', %L, 'spam')$q$, v_c_alice), 'P0002');
+    perform t.back();
+    perform t.as_user(bob);
+    perform t.ok('delete: others see a notice, never the original text',
+      (select body = 'This message was deleted.' and deleted_at is not null from public.community_messages where id = v_c_alice));
+    perform t.back();
+
+    -- private messages: the other member of the conversation (not dave) wrote the reply
+    select m.user_id into v_other from public.conversation_members m where m.conversation_id = v_conv and m.user_id <> dave limit 1;
+    perform t.as_user(v_other);
+    insert into public.messages (conversation_id, sender_id, body) values (v_conv, v_other, 'A reply I may unsend') returning id into v_p_other;
+    perform t.back();
+    perform t.as_user(dave);
+    perform t.err('delete: the other person cannot delete my private message', format($q$select public.delete_my_message('private_message', %L)$q$, v_p_other), '42501');
+    perform t.err('delete: no direct edit of a private message', format($q$update public.messages set body = 'x' where id = %L$q$, v_p_other), '42501');
+    perform t.back();
+    perform t.as_user(case when v_other = bob then alice else bob end);
+    perform t.err('delete: an outsider cannot even find a private message', format($q$select public.delete_my_message('private_message', %L)$q$, v_p_other), 'P0002');
+    perform t.back();
+    perform t.as_user(v_other);
+    perform t.works('delete: the sender deletes a private message for everyone', format($q$select public.delete_my_message('private_message', %L)$q$, v_p_other));
+    perform t.back();
+    perform t.as_user(dave);
+    perform t.ok('delete: the other person now sees only the notice',
+      (select body = 'This message was deleted.' and deleted_at is not null from public.messages where id = v_p_other));
+    perform t.back();
+
+    -- reports: evidence survives deletion, and administrators move reports forward
+    perform t.as_user(alice);
+    select public.report_abuse('community_message', v_c_bob, 'harassment', 'Rude') into v_rep;
+    perform t.back();
+    perform t.as_user(bob);
+    perform t.works('delete: the author deletes a message that was already reported', format($q$select public.delete_my_message('community_message', %L)$q$, v_c_bob));
+    perform t.err('review: students cannot list reports', $q$select * from public.admin_list_abuse_reports('messages', false)$q$, '42501');
+    perform t.err('review: students cannot review reports', format($q$select public.admin_review_abuse_report(%L, 'dismiss')$q$, v_rep), '42501');
+    perform t.back();
+    perform t.as_user(adm);
+    perform t.ok('review: the report keeps the original text as evidence', (select snapshot = 'Rude words from Bob' from public.abuse_reports where id = v_rep));
+    perform t.ok('review: the list shows who, why and the live state of the message',
+      (select reporter_username is not null and target_username is not null and target_email is not null
+          and message_state = 'deleted_by_sender' and snapshot = 'Rude words from Bob' and target_report_count >= 1
+         from public.admin_list_abuse_reports('messages', false) where id = v_rep));
+    perform t.err('review: unknown list', $q$select * from public.admin_list_abuse_reports('everything', false)$q$, '23514');
+    perform t.err('review: invalid action', format($q$select public.admin_review_abuse_report(%L, 'ban')$q$, v_rep), '23514');
+    perform t.works('review: start reviewing', format($q$select public.admin_review_abuse_report(%L, 'start_review')$q$, v_rep));
+    perform t.err('review: cannot start twice', format($q$select public.admin_review_abuse_report(%L, 'start_review')$q$, v_rep), '23514');
+    perform t.ok('review: it moves to in review', (select status = 'in_review' from public.abuse_reports where id = v_rep));
+    perform t.ok('review: in-review reports stay on the active list', t.rows(format($q$select 1 from public.admin_list_abuse_reports('messages', false) where id = %L$q$, v_rep)) = 1);
+    perform t.works('review: resolve with a note', format($q$select public.admin_review_abuse_report(%L, 'resolve', 'Checked, already deleted')$q$, v_rep));
+    perform t.ok('review: resolved is recorded with handler and note',
+      (select status = 'resolved' and handled_by = adm and handled_note = 'Checked, already deleted' and handled_at is not null from public.abuse_reports where id = v_rep));
+    perform t.err('review: a handled report cannot be handled again', format($q$select public.admin_review_abuse_report(%L, 'dismiss')$q$, v_rep), 'P0002');
+    perform t.ok('review: handled reports move to the handled list', t.rows(format($q$select 1 from public.admin_list_abuse_reports('messages', true) where id = %L$q$, v_rep)) = 1);
+    perform t.back();
+
+    -- an administrator removes a reported private message and a reported community message
+    perform t.as_user(alice);
+    perform t.works('review: alice posts something reportable', $q$insert into public.community_messages (author_id, body) values (auth.uid(), 'Something reportable')$q$);
+    perform t.back();
+    select id into v_c_bob from public.community_messages where author_id = alice and body = 'Something reportable';
+    perform t.as_user(bob);
+    select public.report_abuse('community_message', v_c_bob, 'spam') into v_rep2;
+    perform t.back();
+    perform t.as_user(carol);
+    select public.report_abuse('user', alice, 'scam') into v_rep3;
+    perform t.back();
+    perform t.as_user(adm);
+    perform t.works('review: administrator removes the reported message', format($q$select public.admin_review_abuse_report(%L, 'remove_message', 'Removed for spam')$q$, v_rep2));
+    perform t.ok('review: the message is hidden and the report is marked action taken',
+      (select is_removed and removed_by = adm from public.community_messages where id = v_c_bob)
+      and (select status = 'actioned' from public.abuse_reports where id = v_rep2));
+    perform t.err('review: a person report cannot remove a message', format($q$select public.admin_review_abuse_report(%L, 'remove_message')$q$, v_rep3), '23514');
+    perform t.back();
+    perform t.as_user(carol);
+    perform t.ok('review: the removed message is gone for other users', t.rows(format($q$select 1 from public.community_messages where id = %L$q$, v_c_bob)) = 0);
+    perform t.back();
+  end;
+
   perform t.as_anon();
   perform t.err('anon: cannot report abuse', format($q$select public.report_abuse('user', %L, 'spam')$q$, dave), '42501');
   perform t.err('anon: cannot read blocks', 'select * from public.user_blocks', '42501');
@@ -1519,6 +1618,7 @@ begin
        'admin_set_report_status', 'admin_set_report_hidden',
        'cancel_my_claim', 'resubmit_my_claim', 'admin_review_claim', 'admin_complete_claim',
        'report_has_live_claims', 'list_my_conversations', 'report_abuse', 'admin_resolve_abuse_report',
+       'delete_my_message', 'admin_list_abuse_reports', 'admin_review_abuse_report',
        'is_conversation_member', 'respond_to_message_request',
        'admin_remove_community_message', 'search_reports',
        'admin_dashboard_stats', 'admin_analytics', 'admin_list_users', 'admin_mark_duplicate',

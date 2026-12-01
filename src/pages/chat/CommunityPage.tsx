@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flag, ShieldCheck, Trash2 } from 'lucide-react';
+import { Flag, Info, ShieldCheck, Trash2, UsersRound } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Dialog } from '../../components/common/Dialog';
 import { EmptyState } from '../../components/common/EmptyState';
 import { FormNotice } from '../../components/common/FormNotice';
 import { PageLoader } from '../../components/common/PageLoader';
+import { DeleteMessageDialog } from '../../components/communication/DeleteMessageDialog';
+import { MessageBubble, type MessageAction } from '../../components/communication/MessageBubble';
 import { MessageComposer } from '../../components/communication/MessageComposer';
 import { ReportAbuseDialog } from '../../components/communication/ReportAbuseDialog';
-import { UserDot } from '../../components/communication/UserDot';
+import chat from '../../components/communication/Chat.module.css';
 import styles from '../../components/communication/Communication.module.css';
 import { useAuth } from '../../hooks/useAuth';
 import { useLiveResource } from '../../hooks/useLiveResource';
 import { refreshUnreadCounts } from '../../hooks/useUnreadCounts';
 import { listCommunityMessages, postCommunityMessage, removeCommunityMessage } from '../../services/communityService';
-import { listBlockedIds } from '../../services/messageService';
+import { deleteMyMessage, listBlockedIds } from '../../services/messageService';
 import { failure, success, type Result } from '../../services/result';
 import { isAdminRole } from '../../types/database';
 import { MESSAGE_LIMITS, type CommunityMessage } from '../../types/communication';
+import { chatRuns } from '../../utils/chatRuns';
 import { markCommunitySeen } from '../../utils/communitySeen';
 import { formatTimestamp } from '../../utils/formatDate';
 
@@ -38,8 +41,10 @@ export function CommunityPage() {
 
   const [reporting, setReporting] = useState<{ message: CommunityMessage; key: string } | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [deleting, setDeleting] = useState<CommunityMessage | null>(null);
   const [removing, setRemoving] = useState<CommunityMessage | null>(null);
   const [removeBusy, setRemoveBusy] = useState(false);
+  const [guidelinesOpen, setGuidelinesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -49,6 +54,7 @@ export function CommunityPage() {
     return result.data.messages.filter((message) => !hidden.has(message.authorId));
   }, [result]);
 
+  const runs = useMemo(() => chatRuns(visible, (m) => m.authorId, (m) => m.createdAt), [visible]);
   const lastId = visible.length > 0 ? visible[visible.length - 1].id : null;
 
   // Being on this page counts as having seen the chat, so the dot in the menu clears.
@@ -68,6 +74,12 @@ export function CommunityPage() {
     return null;
   }
 
+  async function deleteForEveryone(id: string): Promise<string | null> {
+    const outcome = await deleteMyMessage('community_message', id);
+    reload();
+    return outcome.ok ? null : outcome.message;
+  }
+
   async function confirmRemove() {
     if (!removing) return;
     setRemoveBusy(true);
@@ -79,79 +91,96 @@ export function CommunityPage() {
     reload();
   }
 
+  function actionsFor(message: CommunityMessage, mine: boolean): MessageAction[] {
+    if (message.deleted) return [];
+    if (mine) return [{ label: 'Delete for everyone', icon: Trash2, danger: true, onSelect: () => setDeleting(message) }];
+    const actions: MessageAction[] = [
+      {
+        label: 'Report message',
+        icon: Flag,
+        onSelect: () => {
+          setReporting({ message, key: `${message.id}-${Date.now()}` });
+          setReportOpen(true);
+        },
+      },
+    ];
+    if (isAdmin) actions.push({ label: 'Remove message', icon: Trash2, danger: true, onSelect: () => setRemoving(message) });
+    return actions;
+  }
+
   return (
-    <div className={`container ${styles.communityPage}`}>
-      <header className={styles.header}>
-        <div className={styles.headerText}>
-          <h1 className={styles.title}>Community Chat</h1>
-          <p className={styles.lead}>A shared space for Capitol University to help each other find lost items.</p>
-        </div>
-      </header>
-
-      {error ? <FormNotice tone="error">{error}</FormNotice> : null}
-
-      {result === null ? (
-        <PageLoader label="Loading the community chat" />
-      ) : !result.ok ? (
-        <EmptyState tone="error" title="We could not load the chat" action={<Button variant="secondary" onClick={reload}>Try again</Button>}>
-          {result.message}
-        </EmptyState>
-      ) : (
-        <div className={styles.communityGrid}>
-        <div className={styles.chat}>
-          <div className={styles.thread} role="log" aria-label="Community messages" aria-live="polite">
-            {visible.length === 0 ? <p className={styles.empty}>No messages yet. Start the conversation.</p> : null}
-            {visible.map((message) => {
-              const mine = message.authorId === userId;
-              return (
-                <div key={message.id} className={styles.bubbleRow} data-mine={mine}>
-                  <UserDot name={message.authorName} size="sm" />
-                  <div className={styles.bubbleWrap}>
-                    <span className={styles.author}>{mine ? 'You' : message.authorName}</span>
-                    <p className={styles.bubble}>{message.body}</p>
-                    <span className={styles.bubbleMeta}>
-                      {formatTimestamp(message.createdAt)}
-                      {mine ? null : (
-                        <button
-                          type="button"
-                          className={styles.linkButton}
-                          onClick={() => {
-                            setReporting({ message, key: `${message.id}-${Date.now()}` });
-                            setReportOpen(true);
-                          }}
-                          aria-label={`Report this message from ${message.authorName}`}
-                        >
-                          <Flag aria-hidden="true" />
-                          Report
-                        </button>
-                      )}
-                      {isAdmin ? (
-                        <button type="button" className={styles.linkButton} onClick={() => setRemoving(message)} aria-label={`Remove this message from ${message.authorName}`}>
-                          <Trash2 aria-hidden="true" />
-                          Remove
-                        </button>
-                      ) : null}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-            <div ref={endRef} />
+    <div className={chat.page}>
+      <section className={chat.shell} aria-label="Community chat">
+        <header className={chat.bar}>
+          <span className={styles.userDot} aria-hidden="true">
+            <UsersRound size={18} />
+          </span>
+          <div className={chat.barText}>
+            <h1 className={chat.barTitle}>Community Chat</h1>
+            <span className={chat.barSub}>Help each other find lost items</span>
           </div>
-          <MessageComposer label="Message the community" placeholder="Write a message" maxLength={MESSAGE_LIMITS.community} onSend={send} />
-        </div>
-        <aside className={styles.guidelines} aria-labelledby="guidelines-title">
+          <div className={chat.barActions}>
+            <button type="button" className={chat.iconButton} aria-label="Community guidelines" title="Community guidelines" onClick={() => setGuidelinesOpen(true)}>
+              <Info aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        {error ? (
+          <div className={chat.notice}>
+            <FormNotice tone="error">{error}</FormNotice>
+          </div>
+        ) : null}
+
+        {result === null ? (
+          <PageLoader label="Loading the community chat" />
+        ) : !result.ok ? (
+          <EmptyState tone="error" title="We could not load the chat" action={<Button variant="secondary" onClick={reload}>Try again</Button>}>
+            {result.message}
+          </EmptyState>
+        ) : (
+          <>
+            <div className={chat.thread} role="log" aria-label="Community messages" aria-live="polite">
+              {visible.length === 0 ? <p className={chat.empty}>No messages yet. Start the conversation.</p> : null}
+              {visible.map((message, index) => {
+                const mine = message.authorId === userId;
+                return (
+                  <MessageBubble
+                    key={message.id}
+                    mine={mine}
+                    body={message.body}
+                    deleted={message.deleted}
+                    time={formatTimestamp(message.createdAt)}
+                    authorName={mine ? undefined : message.authorName}
+                    avatarName={message.authorName}
+                    runStart={runs[index].runStart}
+                    runEnd={runs[index].runEnd}
+                    showAvatar={runs[index].runEnd}
+                    actions={actionsFor(message, mine)}
+                    optionsLabel={mine ? 'Options for your message' : `Options for the message from ${message.authorName}`}
+                  />
+                );
+              })}
+              <div ref={endRef} />
+            </div>
+            <MessageComposer label="Message the community" placeholder="Write a message" maxLength={MESSAGE_LIMITS.community} onSend={send} />
+          </>
+        )}
+      </section>
+
+      <Dialog open={guidelinesOpen} onClose={() => setGuidelinesOpen(false)} title="Community guidelines" footer={<Button onClick={() => setGuidelinesOpen(false)}>Got it</Button>}>
+        <div className={styles.guidelines}>
           <ShieldCheck aria-hidden="true" />
-          <h2 id="guidelines-title" className={styles.cardTitle}>Community guidelines</h2>
           <ul>
             <li>Be kind and respectful to everyone.</li>
             <li>Never post phone numbers, addresses or ID details.</li>
-            <li>Use Report on anything that looks unsafe.</li>
+            <li>Use Report message on anything that looks unsafe.</li>
             <li>For a specific item, message its poster instead.</li>
           </ul>
-        </aside>
         </div>
-      )}
+      </Dialog>
+
+      <DeleteMessageDialog message={deleting} onClose={() => setDeleting(null)} onConfirm={deleteForEveryone} />
 
       {reporting ? (
         <ReportAbuseDialog

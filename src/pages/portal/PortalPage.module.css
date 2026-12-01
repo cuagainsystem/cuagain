@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
   justify-items: stretch;
 }
 
@@ -10,8 +10,8 @@
 
 .top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+  gap: var(--space-4);
 }
 
 .hero {
@@ -19,10 +19,10 @@
   display: grid;
   align-content: center;
   justify-items: start;
-  gap: var(--space-3);
-  padding: var(--space-6);
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
   overflow: hidden;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: linear-gradient(135deg, var(--color-primary-active), var(--color-primary) 60%, #c8374c);
   box-shadow: var(--shadow-primary), var(--shadow-raised);
   color: var(--color-on-primary);
@@ -50,7 +50,7 @@
 
 .title {
   color: inherit;
-  font-size: var(--text-3xl);
+  font-size: var(--text-2xl);
   letter-spacing: -0.03em;
 }
 
@@ -67,10 +67,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 48px;
-  margin-top: var(--space-2);
-  padding: var(--space-2) var(--space-5);
-  border-radius: var(--radius-lg);
+  min-height: 42px;
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-primary);
   font-weight: 800;
@@ -91,18 +91,18 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  border-radius: var(--radius-xl);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-raised-sm);
 }
 
 .emblemRing {
   display: grid;
   place-items: center;
-  width: 132px;
-  height: 132px;
+  width: 88px;
+  height: 88px;
   border: 2px dashed var(--color-primary-tint-strong);
   border-radius: 50%;
   background: var(--color-bg);
@@ -111,8 +111,8 @@
 }
 
 .emblemRing svg {
-  width: 56px;
-  height: 56px;
+  width: 38px;
+  height: 38px;
 }
 
 .emblemText {
@@ -132,8 +132,8 @@
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: var(--space-3);
 }
 
 .stat {
@@ -144,10 +144,10 @@
     'label label'
     'note note';
   align-items: center;
-  column-gap: var(--space-3);
-  padding: var(--space-5);
+  column-gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-raised-sm);
 }
@@ -158,8 +158,8 @@ a.stat:hover {
 
 .stat svg {
   grid-area: icon;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   color: var(--color-primary);
   stroke-width: 1.6;
 }
@@ -167,13 +167,13 @@ a.stat:hover {
 .statValue {
   grid-area: value;
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   line-height: 1;
 }
 
 .statLabel {
   grid-area: label;
-  margin-top: var(--space-3);
+  margin-top: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 700;
 }
@@ -186,7 +186,7 @@ a.stat:hover {
 
 .section {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .sectionHeader {
@@ -198,7 +198,7 @@ a.stat:hover {
 }
 
 .sectionTitle {
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
 }
 
 .sectionLink {
@@ -225,9 +225,9 @@ a.stat:hover {
   display: grid;
   align-content: start;
   gap: var(--space-4);
-  padding: var(--space-5);
+  padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 
@@ -371,4 +371,47 @@ button.listItem:hover .itemTitle {
 
 li:last-child > button.listItem {
   border-bottom-width: 0;
+}
+
+/* Phones: three small stats in one row instead of three tall stacked cards. */
+@media (max-width: 640px) {
+  .page {
+    gap: var(--space-4);
+  }
+
+  .hero {
+    padding: var(--space-4);
+  }
+
+  .title {
+    font-size: var(--text-xl);
+  }
+
+  .lead {
+    font-size: var(--text-sm);
+  }
+
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .stat {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'value'
+      'label';
+    justify-items: start;
+    padding: var(--space-3);
+  }
+
+  .stat svg,
+  .statNote {
+    display: none;
+  }
+
+  .statLabel {
+    font-size: var(--text-xs);
+    line-height: 1.2;
+  }
 }

@@ -538,3 +538,21 @@ New student, staff and teacher accounts see a four-screen welcome tutorial once,
 - **Tutorial.** Text on the left, artwork on the right; stacked on a phone.
 
 Tests for this live in the browser suite `e2e14` (60 checks).
+
+## Compact marketplace cards (polish 4)
+
+- Item cards are now small product-style tiles: one fixed photo box (4:3 on desktop and tablet, 1:1 on phones) with `object-fit: contain`, so the whole item is always visible and never stretched or cropped. Names wrap to two lines, category, place and date are one line each, and the status and View button share the bottom row. On phones the View button is an eye icon (its name is still "View ..." for screen readers).
+- Columns follow the width of the list, not the screen: 2 (phones), 3 (tablets), 4, 5 on laptops and large desktops, 6 on very wide screens. The rule lives in `src/components/reports/ReportGrid.module.css` (container queries). Every list that uses `ReportGrid` follows it: Browse items, My submissions, Saved and the Overview.
+- The Browse filter bar is tighter: search, category, sort and Search by photo share one row on desktop, and stack in a compact two-column layout on phones.
+- The Overview has a shorter banner, smaller stat tiles (three in a row on phones) and compact "I lost something / I found something" choices.
+
+Tests for this live in the browser suite `e2e15` (78 checks).
+
+## Messenger-style chat and message moderation (polish 5)
+
+- **Layout.** Community Chat and private conversations now fill the page: a slim header with a small avatar and name, tight message bubbles grouped by sender, and a one-line composer that grows as you type. The community rules moved into an info button.
+- **Delete for everyone.** Hover a message of yours and use the three dots (or press and hold it on a phone) to choose "Delete for everyone". A confirmation comes first. The text is replaced with "This message was deleted." for everybody, in the database itself. Only the sender can do this.
+- **Report message.** On someone else's message the same menu offers "Report message". Pick a reason and optionally add details. The report keeps the message text as it was, who sent it, who reported it, the reason and the time, so deleting the message later does not erase the evidence.
+- **Admin: Reported messages** (`/admin/reported-messages`, the old `/admin/abuse` link redirects). Admins see each reported message with the sender's details and report count, who reported it, why, and whether the message is still visible. Actions: Start review, Remove message (community chat), Mark resolved, Dismiss, each with an optional note. A Handled tab keeps the history and a People tab holds reports about people.
+- **Security.** Nothing here relies on hidden buttons. `delete_my_message` checks the sender inside the database, direct updates to message tables are not granted to anyone, and the admin list and review functions check the admin role. `supabase/tests/rls_tests.sql` proves a student cannot delete another person's message.
+- **Run once:** open the Supabase SQL editor and run `supabase/migrations/20261201000018_message_moderation.sql`. Until it is run, deleting messages and the new admin page will show errors. (`production_schema.sql` already includes it for brand-new projects.)

@@ -141,13 +141,15 @@ export async function listMessages(conversationId: string): Promise<Result<ChatM
   try {
     const { data, error } = await supabase
       .from('messages')
-      .select('id, sender_id, body, created_at')
+      .select('id, sender_id, body, created_at, deleted_at')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: false })
       .limit(200);
     if (error) return GENERIC_FAILURE;
-    const rows = (data ?? []) as { id: string; sender_id: string; body: string; created_at: string }[];
-    return success(rows.reverse().map((r) => ({ id: r.id, senderId: r.sender_id, body: r.body, createdAt: r.created_at })));
+    const rows = (data ?? []) as { id: string; sender_id: string; body: string; created_at: string; deleted_at: string | null }[];
+    return success(
+      rows.reverse().map((r) => ({ id: r.id, senderId: r.sender_id, body: r.body, createdAt: r.created_at, deleted: r.deleted_at !== null })),
+    );
   } catch {
     return GENERIC_FAILURE;
   }
@@ -227,6 +229,18 @@ export async function reportAbuse(kind: AbuseKind, targetId: string, reason: Abu
       p_details: details.trim() || null,
     });
     if (error) return friendlyError(error, 'The report could not be sent. Please try again.');
+    return success(null);
+  } catch {
+    return GENERIC_FAILURE;
+  }
+}
+
+/** Deletes one of YOUR messages for everyone. The database refuses anyone else, whatever the screen shows. */
+export async function deleteMyMessage(kind: 'community_message' | 'private_message', messageId: string): Promise<Result<null>> {
+  if (!supabase) return NOT_CONFIGURED;
+  try {
+    const { error } = await supabase.rpc('delete_my_message', { p_kind: kind, p_message_id: messageId });
+    if (error) return friendlyError(error, 'The message could not be deleted. Please try again.');
     return success(null);
   } catch {
     return GENERIC_FAILURE;

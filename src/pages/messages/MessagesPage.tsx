@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ChevronRight, Inbox, MessageCircle, X } from 'lucide-react';
 import { Button } from '../../components/common/Button';
@@ -18,6 +18,8 @@ import { formatTimestamp } from '../../utils/formatDate';
 import { messageRoutes, reportRoutes } from '../../utils/routes';
 
 type Tab = 'conversations' | 'requests';
+export const CONVERSATIONS_CHANGED = 'cuagain:conversations-changed';
+
 const LIVE = [{ table: 'messages' }, { table: 'message_requests' }, { table: 'conversations' }] as const;
 
 export function MessagesPage({ activeId }: { activeId?: string }) {
@@ -33,6 +35,12 @@ export function MessagesPage({ activeId }: { activeId?: string }) {
     return success({ conversations: conversations.data, incoming: requests });
   }, [userId]);
   const { result, reload } = useLiveResource(load, LIVE);
+
+  // The open conversation announces changes (a deleted message) so the preview here updates at once.
+  useEffect(() => {
+    window.addEventListener(CONVERSATIONS_CHANGED, reload);
+    return () => window.removeEventListener(CONVERSATIONS_CHANGED, reload);
+  }, [reload]);
 
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

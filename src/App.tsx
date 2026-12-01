@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { PageLoader } from './components/common/PageLoader';
 import { AdminRoute } from './components/auth/AdminRoute';
@@ -42,7 +42,9 @@ const ReportDetailPage = lazy(() =>
 const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
 const ConversationPage = lazy(() => import('./pages/messages/ConversationPage').then((m) => ({ default: m.ConversationPage })));
 const CommunityPage = lazy(() => import('./pages/chat/CommunityPage').then((m) => ({ default: m.CommunityPage })));
-const AdminAbusePage = lazy(() => import('./pages/admin/AdminAbusePage').then((m) => ({ default: m.AdminAbusePage })));
+const AdminReportedMessagesPage = lazy(() =>
+  import('./pages/admin/AdminReportedMessagesPage').then((m) => ({ default: m.AdminReportedMessagesPage })),
+);
 const ProfilePage = lazy(() => import('./pages/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })));
 const NewReportChooserPage = lazy(() => import('./pages/reports/NewReportChooserPage').then((m) => ({ default: m.NewReportChooserPage })));
 const MessagesLayout = lazy(() => import('./pages/messages/MessagesLayout').then((m) => ({ default: m.MessagesLayout })));
@@ -118,7 +120,9 @@ export default function App() {
               <Route path={ROUTES.adminReports} element={<AdminReportsPage />} />
               <Route path={ROUTES.adminClaims} element={<AdminClaimsPage />} />
               <Route path="/admin/claims/:id" element={<AdminClaimDetailPage />} />
-              <Route path={ROUTES.adminAbuse} element={<AdminAbusePage />} />
+              <Route path={ROUTES.adminReportedMessages} element={<AdminReportedMessagesPage />} />
+              {/* The old address still works for bookmarks and old notifications. */}
+              <Route path={ROUTES.adminAbuse} element={<Navigate to={ROUTES.adminReportedMessages} replace />} />
               <Route path={ROUTES.adminLogs} element={<AdminLogsPage />} />
               <Route path={ROUTES.adminErrors} element={<AdminErrorsPage />} />
               <Route path={ROUTES.adminAnalytics} element={<AdminAnalyticsPage />} />

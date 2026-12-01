@@ -12,7 +12,7 @@ export function MessagesLayout() {
 
   return (
     <div className={styles.page}>
-      <PageHeading title="Messages" lead="Private conversations about lost and found items." />
+      <PageHeading title="Messages" />
       <div className={styles.split} data-thread={conversationId ? 'open' : 'none'}>
         <section className={styles.list} aria-label="Your conversations">
           <MessagesPage activeId={conversationId} />

@@ -14,6 +14,7 @@ type ReportGridProps = {
 export function ReportGrid({ reports, currentUserId }: ReportGridProps) {
   const dialogs = useReportDialogs();
   return (
+    <div className={styles.wrap}>
     <ul className={styles.grid}>
       {reports.map((report) => (
         <li key={report.id} className={styles.cell}>
@@ -22,12 +23,14 @@ export function ReportGrid({ reports, currentUserId }: ReportGridProps) {
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 
 /** Grey placeholder cards shown while a list loads, so the page does not jump. */
 export function ReportGridSkeleton({ count = 6 }: { count?: number }): ReactNode {
   return (
+    <div className={styles.wrap}>
     <ul className={styles.grid} aria-busy="true" aria-label="Loading reports">
       {Array.from({ length: count }, (_, index) => (
         <li key={index} className={styles.skeleton} aria-hidden="true">
@@ -40,5 +43,6 @@ export function ReportGridSkeleton({ count = 6 }: { count?: number }): ReactNode
         </li>
       ))}
     </ul>
+    </div>
   );
 }

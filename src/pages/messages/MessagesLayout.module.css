@@ -1,28 +1,32 @@
 .page {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-3);
 }
 
 .split {
   display: grid;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  gap: var(--space-4);
+  --chat-offset: 200px;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: var(--space-3);
   align-items: stretch;
 }
 
 .list,
 .pane {
   min-width: 0;
-  padding: var(--space-4);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-raised);
 }
 
+/* The conversation card draws its own frame, so the pane is just a holder. */
 .list {
-  max-height: calc(100dvh - 220px);
+  height: calc(100dvh - var(--chat-offset));
   min-height: 420px;
+  max-height: 940px;
+  padding: var(--space-3);
   overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-raised-sm);
 }
 
 .pane {
@@ -58,7 +62,7 @@
     display: none;
   }
 
-  .list {
-    max-height: none;
+  .split {
+    --chat-offset: 190px;
   }
 }

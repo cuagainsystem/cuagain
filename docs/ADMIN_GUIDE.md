@@ -69,3 +69,7 @@ Emails are queued and sent through Brevo. If **Overview** shows failed emails, c
 - Daily: check **Claims** and **Abuse**.
 - Weekly: scan **Errors** and **Feedback**; take a backup (`docs/BACKUP_RECOVERY.md`).
 - After each term: review the administrator list in **Users** and remove access that is no longer needed.
+
+## Reported messages
+
+Open **Reported messages** in the admin menu. Each card shows the message as it was reported, who sent it (with email and how many reports they have), who reported it, the reason, and whether the message is still visible. Use **Start review** to mark that you are looking at it, **Remove message** to hide a community chat message (private messages cannot be removed by admins; resolve or act on the account instead), **Mark resolved** or **Dismiss** to close it, each with an optional note. Closed reports move to the **Handled** tab. Reports about people are under **People**.

@@ -14,6 +14,7 @@ export const ROUTES = {
   adminClaims: '/admin/claims',
   admin: '/admin',
   adminAbuse: '/admin/abuse',
+  adminReportedMessages: '/admin/reported-messages',
   adminUsers: '/admin/users',
   adminReports: '/admin/reports',
   adminLogs: '/admin/logs',

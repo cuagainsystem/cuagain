@@ -4,7 +4,8 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  height: 100%;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-raised-sm);
   transition:
@@ -14,19 +15,21 @@
 
 .card[data-interactive='true']:hover {
   box-shadow: var(--shadow-raised);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
+/* One fixed ratio for every photo, and the whole item stays visible (contain, never crop). */
 .media {
   position: relative;
   aspect-ratio: 4 / 3;
+  overflow: hidden;
   background: var(--color-surface-sunken);
 }
 
 .media img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .placeholder {
@@ -34,17 +37,17 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   height: 100%;
-  padding: var(--space-4);
+  padding: var(--space-2);
   color: var(--color-text-faint);
   text-align: center;
 }
 
 .placeholder svg {
-  width: 40px;
-  height: 40px;
-  stroke-width: 1.4;
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.5;
 }
 
 .placeholderNote {
@@ -55,29 +58,41 @@
 
 .typeBadge {
   position: absolute;
-  top: var(--space-3);
-  left: var(--space-3);
+  top: var(--space-2);
+  left: var(--space-2);
 }
 
 .body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-4);
+  gap: var(--space-1);
+  padding: var(--space-3);
 }
 
 .category {
-  font-size: var(--text-xs);
+  overflow: hidden;
+  font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--color-text-muted);
 }
 
+/* Names wrap onto at most two lines, so every card in a row keeps the same rhythm. */
 .title {
-  font-size: var(--text-lg);
-  line-height: var(--leading-snug);
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 /* Stretches the title link over the whole card so the entire card is clickable. */
@@ -89,20 +104,29 @@
 
 .meta {
   display: grid;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
+  gap: 2px;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
 
 .metaRow {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.metaRow dd {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .metaRow svg {
-  width: 16px;
-  height: 16px;
+  width: 13px;
+  height: 13px;
   flex: none;
   color: var(--color-text-faint);
 }
@@ -111,16 +135,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
 }
 
 .footer:has(.view) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 /* The whole card is the click target, with one button for keyboards and screen readers. */
@@ -133,4 +158,48 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+}
+
+/* Compact View button: smaller than the default small button so it never crowds the status. */
+.footer .view {
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
+}
+
+/* Phones: square photos (as on shopping apps) and a little less padding. */
+@media (max-width: 767px) {
+  .media {
+    aspect-ratio: 1 / 1;
+  }
+
+  .body {
+    padding: var(--space-2) var(--space-2) var(--space-3);
+  }
+
+  /* The status and an eye button share one line; the word "View" stays in the accessible name. */
+  .viewText {
+    display: none;
+  }
+
+  .footer .view {
+    min-width: 34px;
+    padding: 0 var(--space-2);
+  }
+}
+
+@media (max-width: 359px) {
+  .title {
+    font-size: var(--text-xs);
+  }
+
+  .footer .view {
+    padding: 0 var(--space-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card[data-interactive='true']:hover {
+    transform: none;
+  }
 }
