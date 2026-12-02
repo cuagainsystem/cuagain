@@ -115,7 +115,7 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: 28%;
   background: var(--color-primary-tint);
   box-shadow: var(--shadow-raised-sm);
   color: var(--color-primary);

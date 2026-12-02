@@ -327,7 +327,7 @@ export function Mascot({ mascot, uid }: MascotProps) {
     <svg viewBox="0 0 100 100" width="100%" height="100%" role="presentation" focusable="false" aria-hidden="true">
       <defs>
         <clipPath id={`${uid}clip`}>
-          <circle cx="50" cy="50" r="50" />
+          <rect width="100" height="100" rx="26" />
         </clipPath>
       </defs>
       <g clipPath={`url(#${uid}clip)`}>

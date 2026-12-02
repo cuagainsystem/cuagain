@@ -192,3 +192,13 @@
     animation: none;
   }
 }
+
+/* Delete sits on its own at the left of the dialog footer and reads clearly as the destructive choice. */
+.deleteButton {
+  margin-right: auto;
+  color: var(--color-danger, #b3261e);
+}
+
+.deleteButton:hover {
+  background: color-mix(in srgb, var(--color-danger, #b3261e) 10%, transparent);
+}

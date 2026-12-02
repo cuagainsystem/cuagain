@@ -51,7 +51,7 @@ export function NotificationDialog({ item, open, onClose, onDelete }: Notificati
       footer={
         <>
           {item && onDelete ? (
-            <Button variant="ghost" leadingIcon={Trash2} onClick={() => onDelete(item)}>
+            <Button variant="secondary" className={styles.deleteButton} leadingIcon={Trash2} onClick={() => onDelete(item)}>
               Delete
             </Button>
           ) : null}

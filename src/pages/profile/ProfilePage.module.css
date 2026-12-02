@@ -19,13 +19,16 @@
   width: 160px;
   height: 160px;
   border-radius: var(--radius-xl);
+  overflow: hidden;
   background: var(--color-bg);
-  box-shadow: var(--shadow-inset);
-  transform-origin: center;
+  box-shadow: var(--shadow-raised);
 }
 
 .avatar > span {
-  transform: scale(2);
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: none;
 }
 
 .body {
@@ -93,9 +96,6 @@
     height: 112px;
   }
 
-  .avatar > span {
-    transform: scale(1.5);
-  }
 }
 
 @media (max-width: 520px) {
@@ -109,10 +109,4 @@
   justify-items: center;
   align-content: start;
   gap: var(--space-3);
-}
-
-.avatar > span {
-  transform: none;
-  width: 128px;
-  height: 128px;
 }
