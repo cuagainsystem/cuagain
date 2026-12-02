@@ -5,7 +5,7 @@ const FAQS = [
   {
     question: 'Who can use CUAgain?',
     answer:
-      'Students, staff and teachers. You create an account with your student ID and school email, then verify that email before you can sign in.',
+      'Students, staff and teachers. You create an account with your student ID and official @g.cu.edu.ph email address, then verify that email before you can sign in.',
   },
   {
     question: 'Who can see my student ID and email?',

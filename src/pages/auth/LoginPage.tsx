@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { schoolEmailDomain } from '../../config/env';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Lock, LogIn, Mail } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { AuthShell } from '../../components/auth/AuthShell';
 import { NotConfiguredNotice } from '../../components/auth/NotConfiguredNotice';
 import { Button } from '../../components/common/Button';
@@ -14,15 +15,16 @@ import { useAuthLinkError } from '../../hooks/useAuthLinkError';
 import { useCooldown } from '../../hooks/useCooldown';
 import { resendVerificationEmail, signInWithEmail, type AuthResult } from '../../services/authService';
 import { loginSchema, type LoginValues } from '../../utils/authSchemas';
-import { getSafeRedirectPath } from '../../utils/redirect';
+import { InstallAppButton } from '../../components/common/InstallAppButton';
+import { getPostLoginPath } from '../../utils/redirect';
+import { isAdminRole } from '../../types/database';
 import { ROUTES } from '../../utils/routes';
 import formStyles from '../../components/auth/AuthForm.module.css';
 
 type Failure = Extract<AuthResult, { ok: false }>;
 
 export function LoginPage() {
-  const { user, loading } = useAuth();
-  const navigate = useNavigate();
+  const { user, profile, profileStatus, loading } = useAuth();
   const location = useLocation();
   const linkError = useAuthLinkError();
   const resendCooldown = useCooldown(60);
@@ -40,22 +42,22 @@ export function LoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
-  const redirectTo = getSafeRedirectPath(location.state);
   const justResetPassword = Boolean((location.state as { passwordReset?: boolean } | null)?.passwordReset);
 
   if (loading) return <PageLoader label="Checking your session" />;
-  if (user?.email_confirmed_at) return <Navigate to={redirectTo} replace />;
+  if (user?.email_confirmed_at) {
+    // Wait for the profile so administrators can be sent to the Admin Dashboard.
+    if (profileStatus === 'loading') return <PageLoader label="Opening your account" />;
+    return <Navigate to={getPostLoginPath(location.state, isAdminRole(profile?.role))} replace />;
+  }
 
   async function onSubmit(values: LoginValues) {
     setFailure(null);
     setResendMessage(null);
 
     const result = await signInWithEmail(values.email, values.password);
-    if (result.ok) {
-      navigate(redirectTo, { replace: true });
-    } else {
-      setFailure(result);
-    }
+    // On success the session changes and the redirect above takes over.
+    if (!result.ok) setFailure(result);
   }
 
   async function onResend() {
@@ -81,6 +83,7 @@ export function LoginPage() {
       }
     >
       <NotConfiguredNotice />
+      <InstallAppButton />
 
       {justResetPassword ? (
         <FormNotice tone="success">Your password was updated. Sign in with your new password.</FormNotice>
@@ -115,8 +118,9 @@ export function LoginPage() {
           type="email"
           autoComplete="email"
           inputMode="email"
-          placeholder="1234567@school-domain"
+          placeholder={`1234567@${schoolEmailDomain}`}
           icon={Mail}
+          hint={`Please use your official university email address ending in @${schoolEmailDomain}.`}
           required
           error={errors.email?.message}
           {...register('email')}

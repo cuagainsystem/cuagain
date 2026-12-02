@@ -1,7 +1,8 @@
 import { FeedbackCard } from '../../components/claims/FeedbackCard';
 import { HandoverQr } from '../../components/claims/HandoverQr';
+import { HandoverRecordCard } from '../../components/claims/HandoverRecordCard';
 import { useCallback, useState } from 'react';
-import { ArrowLeft, Ban, BadgeCheck, CircleHelp, ClipboardCheck, PackageCheck, Play, Send, XCircle } from 'lucide-react';
+import { ArrowLeft, Ban, BadgeCheck, CircleHelp, ClipboardCheck, PackageCheck, Play, ScanLine, Send, XCircle } from 'lucide-react';
 import { useLocation, useParams } from 'react-router-dom';
 import { Button } from '../../components/common/Button';
 import { ButtonLink } from '../../components/common/ButtonLink';
@@ -115,6 +116,8 @@ function ClaimView({ mode }: { mode: 'claimant' | 'admin' }) {
             </h3>
             <EvidenceList files={detail.evidence} />
           </section>
+
+          {claim.status === 'completed' ? <HandoverRecordCard claimId={claim.id} /> : null}
 
           {!asAdmin && claim.status === 'completed' && user ? <FeedbackCard claimId={claim.id} userId={user.id} /> : null}
 
@@ -399,7 +402,7 @@ function ReviewPanel({ detail, onDone }: { detail: ClaimDetail; onDone: () => vo
       ) : null}
       {status === 'approved' ? (
         <FormNotice tone="success">
-          Approved. When the item is physically handed to the claimant, confirm the handover to close the report.
+          Approved. When the item is handed over, scan the claimant's QR code and add a photo to close the report. Use the other button only if they cannot show the code.
         </FormNotice>
       ) : null}
 
@@ -432,8 +435,13 @@ function ReviewPanel({ detail, onDone }: { detail: ClaimDetail; onDone: () => vo
           </Button>
         ) : null}
         {status === 'approved' ? (
-          <Button leadingIcon={PackageCheck} onClick={() => setHandoverOpen(true)} disabled={busy}>
-            Confirm handover
+          <ButtonLink to={ROUTES.adminHandover} leadingIcon={ScanLine}>
+            Scan QR and confirm handover
+          </ButtonLink>
+        ) : null}
+        {status === 'approved' ? (
+          <Button variant="secondary" leadingIcon={PackageCheck} onClick={() => setHandoverOpen(true)} disabled={busy}>
+            Confirm without QR code
           </Button>
         ) : null}
         <Button variant="secondary" leadingIcon={XCircle} onClick={() => decide('rejected')} disabled={busy}>

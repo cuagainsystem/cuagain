@@ -98,7 +98,7 @@ export function createRegisterSchema(allowedDomain: string | null) {
         ctx.addIssue({
           code: 'custom',
           path: ['email'],
-          message: `Use your school email address ending in @${allowedDomain}.`,
+          message: `Please use your official university email address ending in @${allowedDomain}.`,
         });
         return;
       }

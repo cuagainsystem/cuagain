@@ -1,6 +1,6 @@
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { QrCode, ScanSearch } from 'lucide-react';
+import { Camera, CheckCircle2, ImagePlus, QrCode, ScanLine, ScanSearch, Trash2 } from 'lucide-react';
 import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { ButtonLink } from '../../components/common/ButtonLink';
@@ -10,8 +10,12 @@ import { FormNotice } from '../../components/common/FormNotice';
 import { PageLoader } from '../../components/common/PageLoader';
 import { TextField } from '../../components/forms/TextField';
 import { useResource } from '../../hooks/useResource';
-import { confirmHandover, lookupHandover } from '../../services/handoverService';
+import { HandoverRecordCard } from '../../components/claims/HandoverRecordCard';
+import { QrScannerDialog } from '../../components/claims/QrScannerDialog';
+import { confirmHandover, discardHandoverPhoto, lookupHandover, uploadHandoverPhoto } from '../../services/handoverService';
 import { extractHandoverCode, type HandoverLookup } from '../../types/handover';
+import { ACCEPTED_IMAGE_TYPES } from '../../utils/imagePrep';
+import { formatDateTime } from '../../utils/formatDate';
 import { claimRoutes, handoverRoutes, reportRoutes, ROUTES } from '../../utils/routes';
 import styles from './Admin.module.css';
 
@@ -25,6 +29,7 @@ function EnterCode() {
   const navigate = useNavigate();
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -46,6 +51,22 @@ function EnterCode() {
           </p>
         </div>
       </header>
+      <section className={styles.scanCard} aria-label="Scan a QR code">
+        <div>
+          <Button leadingIcon={ScanLine} onClick={() => setScanning(true)}>
+            Scan QR code
+          </Button>
+        </div>
+        <p className={styles.message}>Uses this device&apos;s camera. Or type the code below if the camera is not available.</p>
+      </section>
+      <QrScannerDialog
+        open={scanning}
+        onClose={() => setScanning(false)}
+        onCode={(found) => {
+          setScanning(false);
+          navigate(handoverRoutes.scan(found));
+        }}
+      />
       <form className={styles.scanCard} onSubmit={submit} noValidate>
         <TextField
           label="Handover code or link"
@@ -72,15 +93,55 @@ function EnterCode() {
 function ScannedCode({ code }: { code: string }) {
   const load = useCallback(() => lookupHandover(code), [code]);
   const { result, reload } = useResource(load);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [now, setNow] = useState(() => new Date().toISOString());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  async function confirm() {
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
+  function pickPhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!(ACCEPTED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
+      setPhotoProblem('Use a JPG, PNG or WebP photo.');
+      return;
+    }
+    setPhotoProblem(null);
+    setPhoto(file);
+    setPreview(URL.createObjectURL(file));
+  }
+
+  function removePhoto() {
+    setPhoto(null);
+    setPreview(null);
+    setPhotoProblem(null);
+  }
+
+  async function confirm(claimId: string) {
+    if (!photo) return;
     setBusy(true);
     setError(null);
-    const outcome = await confirmHandover(code);
+
+    const uploaded = await uploadHandoverPhoto(claimId, photo);
+    if (!uploaded.ok) {
+      setBusy(false);
+      setConfirmOpen(false);
+      setError(uploaded.message);
+      return;
+    }
+
+    const outcome = await confirmHandover(code, uploaded.data);
     setBusy(false);
     setConfirmOpen(false);
     if (outcome.ok) {
@@ -88,6 +149,7 @@ function ScannedCode({ code }: { code: string }) {
       reload();
     } else {
       setError(outcome.message);
+      void discardHandoverPhoto(uploaded.data);
     }
   }
 
@@ -111,22 +173,38 @@ function ScannedCode({ code }: { code: string }) {
 
   const info: HandoverLookup = result.data;
   const blocker = blockedReason(info);
+  const canReview = !blocker && !busy && Boolean(photo);
 
   return (
     <div className={`container ${styles.page}`}>
       <header className={styles.header}>
         <div className={styles.headerText}>
           <h1 className={styles.title}>Confirm a handover</h1>
-          <p className={styles.lead}>Check that the person in front of you matches the name below and shows a school ID.</p>
+          <p className={styles.lead}>Check that the person in front of you matches the details below and shows a school ID.</p>
         </div>
       </header>
 
-      {done ? <FormNotice tone="success" title="Handover confirmed">The item is marked as returned and the owner was notified.</FormNotice> : null}
+      {done ? <FormNotice tone="success" title="Handover confirmed">The item is marked as returned, the photo is saved with the record, and the owner was notified.</FormNotice> : null}
       {error ? <FormNotice tone="error">{error}</FormNotice> : null}
       {blocker && !done ? <FormNotice tone="warning" title="This handover cannot be confirmed">{blocker}</FormNotice> : null}
+      {!blocker && !done ? (
+        <FormNotice tone="success" title="QR code verified">
+          This code belongs to the claim below, which is approved and ready for handover.
+        </FormNotice>
+      ) : null}
 
       <section className={styles.scanCard} aria-label="Handover details">
         <dl className={styles.scanFacts}>
+          <div>
+            <dt>Student</dt>
+            <dd>
+              {info.claimantUsername} <Badge tone="neutral">{info.claimantType}</Badge>
+            </dd>
+          </div>
+          <div>
+            <dt>Student number (check it against their school ID)</dt>
+            <dd>{info.claimantStudentId}</dd>
+          </div>
           <div>
             <dt>Item</dt>
             <dd>{info.itemTitle}</dd>
@@ -136,10 +214,8 @@ function ScannedCode({ code }: { code: string }) {
             <dd>{info.itemLocation}</dd>
           </div>
           <div>
-            <dt>Collected by</dt>
-            <dd>
-              {info.claimantUsername} <Badge tone="neutral">{info.claimantType}</Badge>
-            </dd>
+            <dt>Claim submitted</dt>
+            <dd>{formatDateTime(info.claimSubmittedAt)}</dd>
           </div>
           <div>
             <dt>Claim status</dt>
@@ -147,33 +223,100 @@ function ScannedCode({ code }: { code: string }) {
           </div>
         </dl>
         <div className={styles.scanActions}>
-          <Button onClick={() => setConfirmOpen(true)} disabled={Boolean(blocker) || busy}>
-            Confirm handover
-          </Button>
           <ButtonLink to={claimRoutes.adminDetail(info.claimId)} variant="ghost">Open the claim</ButtonLink>
           <ButtonLink to={reportRoutes.detail(info.reportId)} variant="ghost">Open the report</ButtonLink>
         </div>
       </section>
 
+      {info.alreadyUsed ? <HandoverRecordCard claimId={info.claimId} className={styles.scanCard} /> : null}
+
+      {!info.alreadyUsed && !done ? (
+        <section className={styles.scanCard} aria-label="Handover photo">
+          <div>
+            <h2 className={styles.scanHeading}>Handover photo</h2>
+            <p className={styles.message}>Take a photo of the item as it is handed over. It is saved with the handover record.</p>
+          </div>
+
+          <input ref={fileRef} type="file" accept={ACCEPTED_IMAGE_TYPES.join(',')} capture="environment" className="visually-hidden" onChange={pickPhoto} aria-label="Choose a handover photo" />
+
+          {preview ? (
+            <div className={styles.photoBlock}>
+              <img src={preview} alt="Preview of the handover photo" className={styles.photoPreview} />
+              <div className={styles.scanActions}>
+                <Button variant="secondary" leadingIcon={ImagePlus} onClick={() => fileRef.current?.click()} disabled={busy}>
+                  Replace photo
+                </Button>
+                <Button variant="ghost" leadingIcon={Trash2} onClick={removePhoto} disabled={busy}>
+                  Remove photo
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <Button variant="secondary" leadingIcon={Camera} onClick={() => fileRef.current?.click()} disabled={Boolean(blocker)}>
+                Take or upload photo
+              </Button>
+            </div>
+          )}
+          {photoProblem ? <FormNotice tone="error">{photoProblem}</FormNotice> : null}
+
+          <div className={styles.scanActions}>
+            <Button
+              onClick={() => {
+                setNow(new Date().toISOString());
+                setConfirmOpen(true);
+              }}
+              disabled={!canReview}
+            >
+              Review and confirm
+            </Button>
+            {!photo && !blocker ? <p className={styles.message}>Add a photo to continue.</p> : null}
+          </div>
+        </section>
+      ) : null}
+
       <Dialog
         open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
+        onClose={() => (busy ? undefined : setConfirmOpen(false))}
         title="Confirm the handover?"
-        description="This marks the item as returned and closes any other claims on it. It cannot be undone."
+        description="Check the summary. Confirming marks the item as returned and closes any other claims on it. It cannot be undone."
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmOpen(false)} disabled={busy}>
               Cancel
             </Button>
-            <Button onClick={confirm} loading={busy}>
+            <Button leadingIcon={CheckCircle2} onClick={() => void confirm(info.claimId)} loading={busy}>
               Confirm handover
             </Button>
           </>
         }
       >
-        <p className={styles.message}>
-          {info.itemTitle} to {info.claimantUsername}
-        </p>
+        <dl className={styles.scanFacts} aria-label="Handover summary">
+          <div>
+            <dt>Student</dt>
+            <dd>
+              {info.claimantUsername} ({info.claimantType}), student number {info.claimantStudentId}
+            </dd>
+          </div>
+          <div>
+            <dt>Claimed item</dt>
+            <dd>
+              {info.itemTitle}, found at {info.itemLocation}
+            </dd>
+          </div>
+          <div>
+            <dt>QR code verification</dt>
+            <dd>Verified. The code matches this approved claim.</dd>
+          </div>
+          <div>
+            <dt>Handover date and time</dt>
+            <dd>{formatDateTime(now)}</dd>
+          </div>
+          <div>
+            <dt>Handover photo</dt>
+            <dd>{preview ? <img src={preview} alt="The handover photo you added" className={styles.photoPreview} /> : null}</dd>
+          </div>
+        </dl>
       </Dialog>
     </div>
   );

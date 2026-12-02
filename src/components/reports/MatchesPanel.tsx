@@ -4,12 +4,13 @@ import { useResource } from '../../hooks/useResource';
 import { getSimilarReports, indexReport } from '../../services/matchService';
 import { Button } from '../common/Button';
 import { FormNotice } from '../common/FormNotice';
+import type { CategorySlug } from '../../types/category';
 import { hasVisibleMatches } from '../../utils/matching';
 import { MatchList } from './MatchList';
 import styles from './MatchesPanel.module.css';
 
 /** Shown to the owner of an open report: other open reports that look like it. */
-export function MatchesPanel({ reportId, otherKind }: { reportId: string; otherKind: 'lost' | 'found' }) {
+export function MatchesPanel({ reportId, otherKind, categorySlug }: { reportId: string; otherKind: 'lost' | 'found'; categorySlug: CategorySlug }) {
   const load = useCallback(() => getSimilarReports(reportId), [reportId]);
   const { result, reload } = useResource(load);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,9 +49,12 @@ export function MatchesPanel({ reportId, otherKind }: { reportId: string; otherK
       ) : !result.ok ? (
         <FormNotice tone="info">{result.message}</FormNotice>
       ) : matches && hasVisibleMatches(matches) ? (
-        <MatchList matches={matches} />
+        <MatchList matches={matches} searchedCategory={categorySlug} />
       ) : (
-        <p className={styles.note}>No similar {otherKind} items yet. New reports are checked when you open this page again.</p>
+        <>
+          <p className={styles.note}>No similar {otherKind} items yet. Only items in a fitting category that look close enough are suggested. New reports are checked when you open this page again.</p>
+          {matches && matches.length > 0 ? <MatchList matches={matches} searchedCategory={categorySlug} showRejected /> : null}
+        </>
       )}
     </section>
   );

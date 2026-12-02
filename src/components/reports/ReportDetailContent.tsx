@@ -257,7 +257,7 @@ export function ReportDetailContent({ report, inDialog = false, onDeleted }: Rep
         </section>
       </div>
 
-      {canManage && matchingEnabled ? <MatchesPanel reportId={report.id} otherKind={report.type === 'lost' ? 'found' : 'lost'} /> : null}
+      {canManage && matchingEnabled ? <MatchesPanel reportId={report.id} otherKind={report.type === 'lost' ? 'found' : 'lost'} categorySlug={report.categorySlug} /> : null}
 
       {!isOwner && user ? (
         <RequestMessageDialog

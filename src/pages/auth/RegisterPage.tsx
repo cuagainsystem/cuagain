@@ -126,9 +126,9 @@ export function RegisterPage() {
           type="email"
           autoComplete="email"
           inputMode="email"
-          placeholder={schoolEmailDomain ? `1234567@${schoolEmailDomain}` : '1234567@school-domain'}
+          placeholder={`1234567@${schoolEmailDomain}`}
           icon={Mail}
-          hint="The part before the @ must match your student ID."
+          hint={`Use your official university email address ending in @${schoolEmailDomain}. The part before the @ must match your student ID.`}
           required
           error={errors.email?.message}
           {...register('email')}

@@ -32,7 +32,7 @@ export function ShellFooter({ links, children }: { links: FooterLink[]; children
     setError(null);
     const done = await signOutUser();
     setSigningOut(false);
-    if (done.ok) navigate(ROUTES.home, { replace: true });
+    if (done.ok) navigate(ROUTES.login, { replace: true });
     else setError(done.message);
   }
 

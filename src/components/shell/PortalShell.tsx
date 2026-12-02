@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  ClipboardCheck,
   ClipboardList,
   Globe,
   LayoutDashboard,
@@ -37,7 +38,7 @@ const TITLES: Array<[RegExp, string]> = [
   [/^\/reports$/, 'Browse items'],
   [/^\/my-reports/, 'My submissions'],
   [/^\/claims\/[^/]+$/, 'Claim details'],
-  [/^\/claims/, 'My submissions'],
+  [/^\/claims/, 'Your claims'],
   [/^\/saved/, 'My submissions'],
   [/^\/community/, 'Community Chat'],
   [/^\/messages/, 'Messages'],
@@ -82,7 +83,13 @@ function PortalShellFrame() {
           to: ROUTES.myReports,
           label: 'My submissions',
           icon: ClipboardList,
-          isActive: (p) => ['/my-reports', '/claims', '/saved'].some((base) => p === base || p.startsWith(`${base}/`)),
+          isActive: (p) => ['/my-reports', '/saved'].some((base) => p === base || p.startsWith(`${base}/`)),
+        },
+        {
+          to: ROUTES.myClaims,
+          label: 'Your claims',
+          icon: ClipboardCheck,
+          isActive: (p) => p === ROUTES.myClaims || (p.startsWith('/claims/') && p !== ROUTES.myClaims),
         },
         {
           to: ROUTES.community,

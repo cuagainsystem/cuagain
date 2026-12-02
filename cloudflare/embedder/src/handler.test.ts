@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest, DIMENSIONS, type Env } from './handler.ts';
+import { handleRequest, classify, resetLabelCache, OBJECT_LABELS, DIMENSIONS, type Env } from './handler.ts';
 
 const TOKEN = 'aaa.bbb.ccc';
 const REPORT = '3f2b8c1e-5d4a-4e7b-9a10-2c6d8e9f0a1b';
@@ -80,13 +80,15 @@ test('refuses a request with no token and never calls the model', async () => {
 });
 
 test('search photo: counts the quota first, then returns the vector', async () => {
+  resetLabelCache();
   const { send, order, aiCalls, calls } = setup();
   const res = await send('/embed-image', { image: PNG });
   assert.equal(res.status, 200);
   const data = (await res.json()) as { embedding: number[]; model: string };
   assert.equal(data.embedding.length, DIMENSIONS);
   assert.equal(data.model, '@cf/google/embeddinggemma-2');
-  assert.deepEqual(order, ['quota', 'ai']);
+  // The quota is counted before any model call. A second model call names the object (phrases are cached afterwards).
+  assert.deepEqual(order.slice(0, 2), ['quota', 'ai']);
   const input = aiCalls[0] as { messages: { content: { type: string; image_url: { url: string } }[] }[]; dimensions: number };
   assert.equal(input.dimensions, DIMENSIONS);
   assert.equal(input.messages[0].content[0].image_url.url, PNG);
@@ -187,4 +189,61 @@ test('only POST to known paths works', async () => {
   assert.equal(get.status, 405);
   const { send } = setup();
   assert.equal((await send('/other', {})).status, 404);
+});
+
+// ---------- Naming the object in a photo ----------
+const axis = (i: number) => Array.from({ length: DIMENSIONS }, (_, k) => (k === i ? 1 : 0));
+const mix = (i: number, a: number, j: number, b: number) => Array.from({ length: DIMENSIONS }, (_, k) => (k === i ? a : k === j ? b : 0));
+const LABEL_VECTORS = OBJECT_LABELS.map((_, index) => axis(index + 1));
+const indexOf = (label: string) => OBJECT_LABELS.findIndex((item) => item.label === label);
+
+test('a photo close to "bracelet" is called an accessory', () => {
+  const found = classify(mix(0, 0.2, indexOf('bracelet') + 1, 0.9), OBJECT_LABELS, LABEL_VECTORS, 0.02);
+  assert.equal(found.label, 'bracelet');
+  assert.equal(found.category, 'accessories');
+  assert.ok(found.margin >= 0.02);
+});
+
+test('a photo close to "t-shirt" is called clothing, never an accessory', () => {
+  const found = classify(mix(0, 0.2, indexOf('t-shirt') + 1, 0.9), OBJECT_LABELS, LABEL_VECTORS, 0.02);
+  assert.equal(found.category, 'clothing');
+  assert.notEqual(found.category, 'accessories');
+});
+
+test('two close categories are reported as not sure', () => {
+  const image = Array.from({ length: DIMENSIONS }, (_, k) => (k === indexOf('bracelet') + 1 ? 0.7 : k === indexOf('t-shirt') + 1 ? 0.69 : 0));
+  const found = classify(image, OBJECT_LABELS, LABEL_VECTORS, 0.05);
+  assert.equal(found.category, null);
+  assert.equal(found.alternatives.length, 3);
+});
+
+test('two phrases from the same category do not count as being unsure', () => {
+  const image = Array.from({ length: DIMENSIONS }, (_, k) => (k === indexOf('bracelet') + 1 ? 0.7 : k === indexOf('necklace') + 1 ? 0.69 : 0));
+  assert.equal(classify(image, OBJECT_LABELS, LABEL_VECTORS, 0.05).category, 'accessories');
+});
+
+test('/embed-image returns the detected category along with the numbers', async () => {
+  resetLabelCache();
+  const { send } = setup({
+    ai: (input) => {
+      const body = input as { input?: string[] };
+      if (body.input) return { data: body.input.map((_, i) => ({ embedding: axis(i + 1) })) };
+      return { data: [{ embedding: mix(0, 0.2, indexOf('umbrella') + 1, 0.9) }] };
+    },
+  });
+  const res = await send('/embed-image', { image: PNG });
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { embedding: number[]; detected: { label: string; category: string } };
+  assert.equal(body.embedding.length, DIMENSIONS);
+  assert.equal(body.detected.label, 'umbrella');
+  assert.equal(body.detected.category, 'personal-belongings');
+});
+
+test('/embed-image still works when naming the object fails', async () => {
+  resetLabelCache();
+  const { send } = setup();
+  const res = await send('/embed-image', { image: PNG });
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { detected: unknown };
+  assert.equal(body.detected, null);
 });

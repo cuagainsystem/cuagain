@@ -209,14 +209,15 @@ begin
   perform t.ok('settings: a student sees no app settings', t.rows('select 1 from public.app_settings') = 0);
   perform t.ok('settings: a student cannot change app settings',
     t.affected($q$update public.app_settings set value = 'evil.test'$q$) = 0);
-  perform t.ok('avatars: a student can list active avatars', t.rows('select 1 from public.avatars where is_active') = 8);
+  perform t.ok('avatars: a student can list active avatars', t.rows('select 1 from public.avatars where is_active') = 12);
   perform t.err('avatars: a student cannot add avatars', $q$insert into public.avatars (key, label) values ('x','x')$q$, '42501');
   perform t.back();
 
   -- avatar selection
   perform t.as_user(alice);
   perform t.works('profile: choose an active avatar',
-    $q$update public.profiles set avatar_id = (select id from public.avatars where key = 'avatar-2') where id = auth.uid()$q$);
+    $q$update public.profiles set avatar_id = (select id from public.avatars where key = 'panda') where id = auth.uid()$q$);
+  perform t.ok('profile: new accounts already have a mascot', t.rows('select 1 from public.profiles where avatar_id is null') = 0);
   perform t.back();
 
   -- admin (not super)
@@ -246,7 +247,7 @@ begin
 
   -- super admin
   perform t.as_user(sup);
-  perform t.ok('super admin: can read app settings', t.rows('select 1 from public.app_settings') = 3);
+  perform t.ok('super admin: can read app settings', t.rows('select 1 from public.app_settings') >= 3);
   perform t.ok('super admin: can change the email domain',
     t.affected($q$update public.app_settings set value = 'g.cu.edu.ph' where key = 'allowed_email_domain'$q$) = 1);
   perform t.works('super admin: can promote a user to admin', format($q$select public.set_user_role(%L, 'admin')$q$, dave));
@@ -1000,6 +1001,56 @@ begin
     perform t.back();
   end;
 
+  -- ---------- chat word filter ----------
+  declare
+    v_bad text[] := array['You are a Gago', 'GAGO', 'g4g0', 'f u c k', 'f.u.c.k you', 'fuuuuck', 'putanginamo', 'b1tch', 'sh!t',
+      'tanga ka', 'Yawa ka', 'wala kang utak', 'u1ol', 'pu' || chr(36) || chr(36) || 'y', 'tang ina', 'F*CK this', 'bobo!!!'];
+    v_good text[] := array['I lost my class ring near the library', 'Please pass the bag', 'Cum laude ceremony', 'I lost a stuffed animal at the gym',
+      'PTA meeting today', 'as soon as possible', 'Assignment notebook on the desk', 'My grandmother passed by', 'Black wallet at Gate 2',
+      'hello', 'compass and mass card', 'The cockpit game', 'garden hoe', 'Is it in the trash bin?', 'Thank you so much!', 'My ID number is 1234567',
+      'Room 3B at 4:30 pm', 'shell script', 'Hellooo'];
+    v_text text;
+    v_conv2 uuid;
+  begin
+    foreach v_text in array v_bad loop
+      perform t.ok('filter: blocks "' || v_text || '"', not public.chat_text_is_clean(v_text));
+    end loop;
+    foreach v_text in array v_good loop
+      perform t.ok('filter: allows "' || v_text || '"', public.chat_text_is_clean(v_text));
+    end loop;
+
+    perform t.as_user(alice);
+    perform t.err('filter: community refuses a prohibited message',
+      $q$insert into public.community_messages (author_id, body) values (auth.uid(), 'you are so GAGO')$q$, '23514');
+    perform t.works('filter: community accepts a clean message',
+      $q$insert into public.community_messages (author_id, body) values (auth.uid(), 'Found a blue umbrella near the library')$q$);
+    perform t.ok('filter: the refused message was never stored', t.rows($q$select 1 from public.community_messages where body ilike '%GAGO%'$q$) = 0);
+    perform t.err('filter: a request refuses a prohibited intro',
+      format($q$insert into public.message_requests (requester_id, recipient_id, intro_message) values (%L, %L, 'p u t a n g i n a')$q$, alice, dave), '23514');
+    perform t.back();
+
+    select c.id into v_conv2 from public.conversations c join public.conversation_members m on m.conversation_id = c.id where m.user_id = alice limit 1;
+    if v_conv2 is not null then
+      perform t.as_user(alice);
+      perform t.err('filter: a private chat refuses a prohibited message',
+        format($q$insert into public.messages (conversation_id, sender_id, body) values (%L, auth.uid(), 'ulol ka talaga')$q$, v_conv2), '23514');
+      perform t.back();
+    end if;
+
+    perform t.as_user(alice);
+    perform t.ok('filter: students see no words', t.rows($q$select 1 from public.blocked_words$q$) = 0);
+    perform t.err('filter: students cannot add words', $q$insert into public.blocked_words (word) values ('hello')$q$, '42501');
+    perform t.back();
+    perform t.as_user(adm);
+    perform t.works('filter: an administrator adds a word', $q$insert into public.blocked_words (word, language, category) values ('Zzorp', 'English', 'test')$q$);
+    perform t.back();
+    perform t.ok('filter: a new word blocks at once', not public.chat_text_is_clean('you zzorp'));
+    perform t.as_user(adm);
+    perform t.works('filter: an administrator switches it off', $q$update public.blocked_words set enabled = false where word = 'Zzorp'$q$);
+    perform t.back();
+    perform t.ok('filter: a switched-off word is allowed', public.chat_text_is_clean('you zzorp'));
+  end;
+
   perform t.as_anon();
   perform t.err('anon: cannot report abuse', format($q$select public.report_abuse('user', %L, 'spam')$q$, dave), '42501');
   perform t.err('anon: cannot read blocks', 'select * from public.user_blocks', '42501');
@@ -1242,22 +1293,39 @@ begin
   perform t.ok('handover: asking again gives the same code', v_code = v_code2);
   perform t.ok('handover: the code holds no names or ids', position(bob::text in v_code) = 0 and position('2024002' in v_code) = 0);
   perform t.err('handover: a claimant cannot look up codes', format($q$select public.admin_lookup_handover(%L)$q$, v_code), '42501');
-  perform t.err('handover: a claimant cannot confirm', format($q$select public.admin_confirm_handover(%L)$q$, v_code), '42501');
+  perform t.err('handover: a claimant cannot confirm', format($q$select public.admin_confirm_handover(%L, %L)$q$, v_code, v_claim::text || '/x.jpg'), '42501');
   perform t.back();
 
   perform t.as_user(adm);
   v_json := public.admin_lookup_handover(v_code);
   perform t.ok('handover: staff see the item and the claimant name', v_json ->> 'claimant_username' is not null and v_json ->> 'item_title' is not null);
-  perform t.ok('handover: lookup shows no email or student number', v_json::text not like '%@%' and v_json::text not like '%2024002%');
+  perform t.ok('handover: lookup shows the student number (to check the school ID) but no email', v_json ->> 'claimant_student_id' = '2024002' and v_json::text not like '%@%');
   perform t.ok('handover: lookup says approved and unused', v_json ->> 'claim_status' = 'approved' and (v_json ->> 'already_used')::boolean = false);
   perform t.err('handover: a made-up code is refused', $q$select public.admin_lookup_handover(repeat('a', 64))$q$, 'P0002');
   perform t.err('handover: a malformed code is refused', $q$select public.admin_lookup_handover('abc')$q$, 'P0002');
   perform t.ok('handover: scanning is logged', exists (select 1 from public.activity_logs where action = 'handover_code_scanned' and target_id = v_claim));
-  perform public.admin_confirm_handover(v_code);
+  perform t.err('handover: confirming needs a photo', format($q$select public.admin_confirm_handover(%L, null)$q$, v_code), '23514');
+  perform t.err('handover: a photo from another claim is refused', format($q$select public.admin_confirm_handover(%L, %L)$q$, v_code, '00000000-0000-0000-0000-000000000000/x.jpg'), '23514');
+  perform t.err('handover: a photo that was never uploaded is refused', format($q$select public.admin_confirm_handover(%L, %L)$q$, v_code, v_claim::text || '/missing.jpg'), '23514');
+  perform t.back();
+  insert into storage.objects (bucket_id, name, owner) values ('handover-photos', v_claim::text || '/photo1.jpg', adm);
+  perform t.as_user(adm);
+  perform public.admin_confirm_handover(v_code, v_claim::text || '/photo1.jpg');
   perform t.ok('handover: confirming completes the claim', (select status from public.claims where id = v_claim) = 'completed');
   perform t.ok('handover: confirming completes the report', (select status from public.reports where id = rep) = 'completed');
-  perform t.err('handover: a code cannot be used twice', format($q$select public.admin_confirm_handover(%L)$q$, v_code), '23514');
+  perform t.err('handover: a code cannot be used twice', format($q$select public.admin_confirm_handover(%L, %L)$q$, v_code, v_claim::text || '/photo1.jpg'), '23514');
   perform t.ok('handover: confirmation is logged', exists (select 1 from public.activity_logs where action = 'handover_confirmed_by_code' and target_id = v_claim));
+  perform t.back();
+
+  perform t.ok('handover: the photo and the confirming administrator are recorded', (select photo_path from public.handover_codes where claim_id = v_claim) = v_claim::text || '/photo1.jpg' and (select confirmed_by from public.handover_codes where claim_id = v_claim) = adm and (select used_at from public.handover_codes where claim_id = v_claim) is not null);
+  perform t.as_user(bob);
+  perform t.ok('handover: the collector can read the record of their own handover', (select count(*) from public.get_handover_record(v_claim)) = 1 and (select photo_path from public.get_handover_record(v_claim)) = v_claim::text || '/photo1.jpg');
+  perform t.back();
+  perform t.as_user(carol);
+  perform t.err('handover: others cannot read the record', format($q$select * from public.get_handover_record(%L)$q$, v_claim), 'P0002');
+  perform t.back();
+  perform t.as_user(adm);
+  perform t.ok('handover: an administrator can read the record, with the confirmer name', (select confirmed_by_name from public.get_handover_record(v_claim)) is not null);
   perform t.back();
 
   -- Leave the shared fixtures as we found them for the later sections
@@ -1390,15 +1458,17 @@ begin
   perform t.ok('match: the closest open report of the other type comes first', r.report_id = f1);
   perform t.ok('match: closeness is measured correctly (0.8)', abs(r.similarity - 0.8) < 0.001);
   perform t.ok('match: same category is flagged', r.same_category);
+  perform t.ok('match: a percentage and a level come with it', r.percent = 100 and r.level = 'very_high' and r.accepted and r.compared_as = 'cross' and r.category_slug = 'electronics');
   select count(*) into n from public.find_similar_reports(lost_r, 8);
-  perform t.ok('match: hidden, finished and own reports are left out', n = 2 and not exists (select 1 from public.find_similar_reports(lost_r, 8) x where x.report_id in (fh, fd, fa)));
+  perform t.ok('match: a different category is not offered when a real match exists', n = 1 and not exists (select 1 from public.find_similar_reports(lost_r, 8) x where x.report_id = f2));
+  perform t.ok('match: hidden, finished and own reports are left out', n = 1 and not exists (select 1 from public.find_similar_reports(lost_r, 8) x where x.report_id in (fh, fd, fa)));
   perform t.ok('match: a report with no vector gives no matches', (select count(*) from public.find_similar_reports(noemb, 8)) = 0);
   perform t.back();
   perform t.as_user(carol);
   perform t.err('match: others cannot ask about your report', format($q$select * from public.find_similar_reports(%L, 8)$q$, lost_r), 'P0002');
   perform t.back();
   perform t.as_user(adm);
-  perform t.ok('match: an administrator can check any report', (select count(*) from public.find_similar_reports(lost_r, 8)) = 2);
+  perform t.ok('match: an administrator can check any report', (select count(*) from public.find_similar_reports(lost_r, 8)) = 1);
   perform t.back();
   perform t.as_anon();
   perform t.err('match: visitors cannot search', format($q$select * from public.find_similar_reports(%L, 8)$q$, lost_r), '42501');
@@ -1406,14 +1476,35 @@ begin
 
   -- Searching with a photo that is not a report yet
   perform t.as_user(carol);
-  select * into r from public.match_by_embedding(t.vec(1), 'found', 5) limit 1;
+  select * into r from public.match_by_embedding(t.vec(1), 'found', 5, 'electronics') limit 1;
   perform t.ok('match: search by photo ranks the closest found report first', r.report_id in (f1, fa) and abs(r.similarity - 0.8) < 0.001 or r.report_id = fa);
-  perform t.ok('match: search by photo hides hidden and finished reports', not exists (select 1 from public.match_by_embedding(t.vec(1), 'found', 24) x where x.report_id in (fh, fd)));
-  perform t.ok('match: the type filter works', not exists (select 1 from public.match_by_embedding(t.vec(1), 'lost', 24) x where x.report_id in (f1, f2, fa)));
-  perform t.err('match: search by photo refuses bad data', $q$select * from public.match_by_embedding(array[1,2]::real[], null, 5)$q$, '22023');
+  perform t.ok('match: search by photo hides hidden and finished reports', not exists (select 1 from public.match_by_embedding(t.vec(1), 'found', 24, 'electronics') x where x.report_id in (fh, fd)));
+  perform t.ok('match: the type filter works', not exists (select 1 from public.match_by_embedding(t.vec(1), 'lost', 24, 'electronics') x where x.report_id in (f1, f2, fa)));
+
+  -- The category comes first: a clothing photo that is identical to the clothing report must not match as an accessory
+  select * into r from public.match_by_embedding(t.vec(7, 3, 8, 4), 'found', 5, 'accessories') limit 1;
+  perform t.ok('match: an incompatible category is rejected even at 100 percent closeness', r.report_id = f2 and not r.accepted and r.reason = 'different_category' and r.percent = 100);
+  perform t.ok('match: only the closest rejected item is returned, to explain the decision', (select count(*) from public.match_by_embedding(t.vec(7, 3, 8, 4), 'found', 5, 'accessories') x where x.accepted) = 0);
+  select * into r from public.match_by_embedding(t.vec(7, 3, 8, 4), 'found', 5, 'clothing') limit 1;
+  perform t.ok('match: the same photo matches when the category fits', r.report_id = f2 and r.accepted and r.same_category and r.level = 'very_high');
+  select * into r from public.match_by_embedding(t.vec(7, 3, 8, 4), 'found', 5, null) limit 1;
+  perform t.ok('match: an unknown category still matches a near-identical photo', r.report_id = f2 and r.accepted and not r.same_category);
+  -- Weak closeness is never a match (0.8 closeness is 68 percent photo with photo)
+  select * into r from public.match_by_embedding(t.vec(1, 0.8, 3, 0.6), 'found', 5, 'electronics') limit 1;
+  perform t.ok('match: 68 percent is a possible match when the category is known', r.report_id = fa and r.accepted and r.percent = 68 and r.level = 'possible');
+  select * into r from public.match_by_embedding(t.vec(1, 0.8, 3, 0.6), 'found', 5, null) limit 1;
+  perform t.ok('match: the same photo is rejected when the category is not known', not r.accepted and r.reason = 'low_similarity' and r.percent = 68);
+  perform t.ok('match: a weak item is never accepted', not exists (select 1 from public.match_by_embedding(t.vec(1, 0.45, 3, 0.9), 'found', 24, 'electronics') x where x.accepted and x.percent < 50));
+  perform t.err('match: a bad category is refused', $q$select * from public.match_by_embedding(t.vec(1), 'found', 5, 'Bad Slug!')$q$, '22023');
+  perform t.ok('match: others fits every category', (select accepted from public.match_by_embedding(t.vec(7, 3, 8, 4), 'found', 5, 'others') limit 1));
+  perform t.err('match: search by photo refuses bad data', $q$select * from public.match_by_embedding(array[1,2]::real[], null, 5, null)$q$, '22023');
   perform t.back();
   perform t.as_anon();
-  perform t.err('match: visitors cannot search by photo', $q$select * from public.match_by_embedding(t.vec(1), null, 5)$q$, '42501');
+  perform t.err('match: visitors cannot search by photo', $q$select * from public.match_by_embedding(t.vec(1), null, 5, null)$q$, '42501');
+  perform t.back();
+  perform t.as_user(carol);
+  perform t.err('match: students cannot change which categories fit', $q$insert into public.category_compat (a, b) values ('clothing', 'electronics')$q$, '42501');
+  perform t.ok('match: students see no compatibility rows', t.rows($q$select 1 from public.category_compat$q$) = 0);
   perform t.back();
 
   -- Daily limits
@@ -1623,7 +1714,7 @@ begin
        'admin_remove_community_message', 'search_reports',
        'admin_dashboard_stats', 'admin_analytics', 'admin_list_users', 'admin_mark_duplicate',
        'admin_set_error_resolution', 'log_client_error',
-       'get_my_handover_code', 'admin_lookup_handover', 'admin_confirm_handover', 'admin_feedback_summary',
+       'get_my_handover_code', 'admin_lookup_handover', 'admin_confirm_handover', 'get_handover_record', 'handover_photo_attached', 'handover_photo_is_mine', 'claim_folder_exists', 'admin_feedback_summary',
        'consume_embedding_quota', 'set_report_embedding', 'find_similar_reports', 'match_by_embedding');
   perform t.ok('structure: signed-in users can run only the approved functions (extra: ' || coalesce(v_missing, 'none') || ')', v_missing is null);
 

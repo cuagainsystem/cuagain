@@ -12,16 +12,17 @@ export const supabasePublishableKey: string = String(env.VITE_SUPABASE_PUBLISHAB
 export const isSupabaseConfigured: boolean = Boolean(supabaseUrl && supabasePublishableKey);
 
 /*
-  The approved school email domain, for example "g.cu.edu.ph".
-  The roadmap says to confirm the exact domain with the university before enforcing it,
-  so registration only enforces the domain once this value is set.
+  The approved school email domain. It is g.cu.edu.ph unless VITE_SCHOOL_EMAIL_DOMAIN says otherwise.
+  Registration only accepts addresses ending in it, and every screen that mentions the email uses it.
 */
 const rawDomain = String(env.VITE_SCHOOL_EMAIL_DOMAIN ?? '')
   .trim()
   .toLowerCase()
   .replace(/^@/, '');
 
-export const schoolEmailDomain: string | null = rawDomain || null;
+export const DEFAULT_SCHOOL_EMAIL_DOMAIN = 'g.cu.edu.ph';
+
+export const schoolEmailDomain: string = rawDomain || DEFAULT_SCHOOL_EMAIL_DOMAIN;
 
 /*
   Address of the Cloudflare Worker that turns photos into match data (cloudflare/embedder).

@@ -39,7 +39,7 @@ export function HeroSection() {
           </ButtonLink>
         </div>
 
-        <p className={styles.heroNote}>For students, staff and teachers with a school email address.</p>
+        <p className={styles.heroNote}>For students, staff and teachers with an official @g.cu.edu.ph email address.</p>
       </div>
 
       <div className={styles.heroVisual} aria-hidden="true">

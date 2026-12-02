@@ -18,7 +18,116 @@ export type Env = {
   SUPABASE_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
   ALLOWED_ORIGINS: string;
+  /** How far the best category must beat the runner-up (in closeness) before we call the object. Default 0.02. */
+  CLASSIFY_MIN_MARGIN?: string;
 };
+
+/*
+  What kind of object is in a photo? The same model that makes the photo's numbers also makes numbers for
+  short phrases, so the photo is compared with "a photo of a bracelet", "a photo of a t-shirt" and so on.
+  Each phrase belongs to one of the app's categories. If one category clearly wins, that is the detected
+  category. If two categories are close, we say "not sure" and the app asks the person instead of guessing.
+*/
+export const OBJECT_LABELS: { label: string; category: string }[] = [
+  { label: 'bracelet', category: 'accessories' },
+  { label: 'necklace', category: 'accessories' },
+  { label: 'ring', category: 'accessories' },
+  { label: 'earrings', category: 'accessories' },
+  { label: 'wrist watch', category: 'accessories' },
+  { label: 'handbag', category: 'accessories' },
+  { label: 'backpack', category: 'accessories' },
+  { label: 'wallet', category: 'accessories' },
+  { label: 'sunglasses', category: 'accessories' },
+  { label: 'mobile phone', category: 'electronics' },
+  { label: 'laptop', category: 'electronics' },
+  { label: 'tablet', category: 'electronics' },
+  { label: 'phone charger', category: 'electronics' },
+  { label: 'power bank', category: 'electronics' },
+  { label: 'earphones', category: 'electronics' },
+  { label: 'headphones', category: 'electronics' },
+  { label: 'USB flash drive', category: 'electronics' },
+  { label: 'smart watch', category: 'electronics' },
+  { label: 'notebook', category: 'school-supplies' },
+  { label: 'textbook', category: 'school-supplies' },
+  { label: 'pen', category: 'school-supplies' },
+  { label: 'pencil case', category: 'school-supplies' },
+  { label: 'scientific calculator', category: 'school-supplies' },
+  { label: 'ruler', category: 'school-supplies' },
+  { label: 'folder', category: 'school-supplies' },
+  { label: 'ID card on a lanyard', category: 'identification' },
+  { label: 'school ID card', category: 'identification' },
+  { label: 't-shirt', category: 'clothing' },
+  { label: 'jacket', category: 'clothing' },
+  { label: 'school uniform', category: 'clothing' },
+  { label: 'hoodie', category: 'clothing' },
+  { label: 'pants', category: 'clothing' },
+  { label: 'shoes', category: 'clothing' },
+  { label: 'cap', category: 'clothing' },
+  { label: 'umbrella', category: 'personal-belongings' },
+  { label: 'water bottle', category: 'personal-belongings' },
+  { label: 'tumbler', category: 'personal-belongings' },
+  { label: 'lunch box', category: 'personal-belongings' },
+  { label: 'keys', category: 'personal-belongings' },
+  { label: 'eyeglasses', category: 'personal-belongings' },
+];
+
+export type Detection = {
+  /** The best matching phrase, for example "bracelet". */
+  label: string;
+  /** The app category, or null when two categories were too close to call. */
+  category: string | null;
+  /** Closeness of the photo to the best phrase (about 0 to 1). */
+  score: number;
+  /** How far the best category beat the runner-up. */
+  margin: number;
+  /** The three best categories, closest first. */
+  alternatives: { category: string; score: number }[];
+};
+
+function dot(a: number[], b: number[]): number {
+  let sum = 0;
+  for (let i = 0; i < a.length; i += 1) sum += a[i] * b[i];
+  return sum;
+}
+
+function unit(vector: number[]): number[] {
+  const length = Math.sqrt(vector.reduce((sum, n) => sum + n * n, 0)) || 1;
+  return vector.map((n) => n / length);
+}
+
+/** Pure function so it can be tested without a model. */
+export function classify(image: number[], labels: { label: string; category: string }[], labelVectors: number[][], minMargin: number): Detection {
+  const photo = unit(image);
+  const scored = labels.map((item, index) => ({ ...item, score: dot(photo, unit(labelVectors[index])) }));
+  scored.sort((a, b) => b.score - a.score);
+  const best = scored[0];
+
+  const bestPerCategory = new Map<string, number>();
+  for (const item of scored) if (!bestPerCategory.has(item.category)) bestPerCategory.set(item.category, item.score);
+  const ranked = [...bestPerCategory.entries()].map(([category, score]) => ({ category, score })).sort((a, b) => b.score - a.score);
+  const margin = ranked.length > 1 ? ranked[0].score - ranked[1].score : ranked[0].score;
+
+  return {
+    label: best.label,
+    category: margin >= minMargin ? best.category : null,
+    score: best.score,
+    margin,
+    alternatives: ranked.slice(0, 3),
+  };
+}
+
+let cachedLabelVectors: number[][] | null = null;
+
+async function labelVectors(env: Env): Promise<number[][]> {
+  if (cachedLabelVectors) return cachedLabelVectors;
+  const prompts = OBJECT_LABELS.map((item) => `a photo of a ${item.label}`);
+  cachedLabelVectors = await embedMany(env, { input: prompts, dimensions: DIMENSIONS }, prompts.length);
+  return cachedLabelVectors;
+}
+
+export function resetLabelCache(): void {
+  cachedLabelVectors = null;
+}
 
 type Deps = { fetch: typeof fetch };
 
@@ -76,7 +185,15 @@ export async function handleRequest(request: Request, env: Env, deps: Deps = { f
       const image = parseImage(body.image);
       await supa.consumeQuota();
       const embedding = await embed(env, { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: image } }] }], dimensions: DIMENSIONS });
-      return json({ embedding, model: MODEL }, 200, cors);
+      // Naming the object is a bonus: if it fails, the search still works (without a category gate it is stricter).
+      let detected: Detection | null = null;
+      try {
+        const margin = Number(env.CLASSIFY_MIN_MARGIN);
+        detected = classify(embedding, OBJECT_LABELS, await labelVectors(env), Number.isFinite(margin) && margin > 0 ? margin : 0.02);
+      } catch {
+        detected = null;
+      }
+      return json({ embedding, model: MODEL, detected }, 200, cors);
     }
 
     if (path === '/embed-report') {
@@ -125,6 +242,19 @@ async function embed(env: Env, input: unknown): Promise<number[]> {
     throw new Error('Unexpected model answer');
   }
   return vector as number[];
+}
+
+async function embedMany(env: Env, input: unknown, count: number): Promise<number[][]> {
+  const result = (await env.AI.run(MODEL, input)) as { data?: { embedding?: unknown }[] };
+  const rows = result?.data;
+  if (!Array.isArray(rows) || rows.length !== count) throw new Error('Unexpected model answer');
+  return rows.map((row) => {
+    const vector = row?.embedding;
+    if (!Array.isArray(vector) || vector.length !== DIMENSIONS || !vector.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+      throw new Error('Unexpected model answer');
+    }
+    return vector as number[];
+  });
 }
 
 function makeSupabase(env: Env, token: string, doFetch: typeof fetch) {

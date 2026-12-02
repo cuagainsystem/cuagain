@@ -89,7 +89,7 @@ export function FormsSection() {
         <h3 className={styles.subheading}>States</h3>
         <div className={styles.fieldGrid}>
           <TextField label="Search items" placeholder="Umbrella, charger, ID..." icon={Search} />
-          <TextField label="School email" type="email" placeholder="1234567@g.cu.edu.ph" icon={Mail} hint="Use your school email address." />
+          <TextField label="School email" type="email" placeholder="1234567@g.cu.edu.ph" icon={Mail} hint="Please use your official university email address ending in @g.cu.edu.ph." />
           <TextField label="Student ID" defaultValue="12345" error="Student ID must be exactly seven digits." />
           <TextField label="Password" type="password" defaultValue="example-password" />
           <TextField label="Locked field" defaultValue="Cannot be edited" disabled />

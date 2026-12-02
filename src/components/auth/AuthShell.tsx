@@ -27,7 +27,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
             </li>
             <li className={styles.assurance}>
               <MailCheck aria-hidden="true" />
-              <span>Every account is verified through a school email address.</span>
+              <span>Every account is verified through an official @g.cu.edu.ph email address.</span>
             </li>
             <li className={styles.assurance}>
               <UserRound aria-hidden="true" />

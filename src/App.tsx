@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { PageLoader } from './components/common/PageLoader';
 import { AdminRoute } from './components/auth/AdminRoute';
+import { StandaloneGate } from './components/auth/StandaloneGate';
 import { OnboardingGate } from './components/auth/OnboardingGate';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppLayout } from './components/navigation/AppLayout';
@@ -70,7 +71,7 @@ export default function App() {
       <Routes>
         {/* The public website: landing page, sign in and account pages. */}
         <Route element={<AppLayout />}>
-          <Route path={ROUTES.home} element={<HomePage />} />
+          <Route path={ROUTES.home} element={<StandaloneGate><HomePage /></StandaloneGate>} />
           <Route path={ROUTES.designSystem} element={<DesignSystemPage />} />
           <Route path={ROUTES.login} element={<LoginPage />} />
           <Route path={ROUTES.register} element={<RegisterPage />} />

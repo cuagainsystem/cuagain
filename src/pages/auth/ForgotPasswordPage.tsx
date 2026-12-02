@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { schoolEmailDomain } from '../../config/env';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Mail, MailCheck, Send } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -83,7 +84,9 @@ export function ForgotPasswordPage() {
           type="email"
           autoComplete="email"
           inputMode="email"
+          placeholder={`1234567@${schoolEmailDomain}`}
           icon={Mail}
+          hint={`Use your official university email address ending in @${schoolEmailDomain}.`}
           required
           error={errors.email?.message}
           {...register('email')}

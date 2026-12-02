@@ -1,21 +1,17 @@
-import { useCallback, useState } from 'react';
-import { ArrowRight, Bell, ClipboardCheck, FileText, MapPinCheck, PackageSearch } from 'lucide-react';
+import { useCallback } from 'react';
+import { ArrowRight, Bookmark, ClipboardCheck, FileText, MapPinCheck, PackageSearch } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge } from '../../components/common/Badge';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/common/EmptyState';
 import { FormNotice } from '../../components/common/FormNotice';
-import { NotificationDialog } from '../../components/notifications/NotificationDialog';
 import { useReportDialogs } from '../../components/reports/reportDialogsContext';
 import { ReportChoiceCards } from '../../components/reports/ReportChoiceCards';
 import { ReportGrid, ReportGridSkeleton } from '../../components/reports/ReportGrid';
 import { useAuth } from '../../hooks/useAuth';
 import { useResource } from '../../hooks/useResource';
-import { loadDashboard, type DashboardData, type NotificationItem } from '../../services/dashboardService';
+import { loadDashboard, type DashboardData } from '../../services/dashboardService';
 import { success, type Result } from '../../services/result';
-import { CLAIM_STATUS_LABELS, CLAIM_STATUS_TONES } from '../../utils/claimLabels';
-import { formatTimestamp } from '../../utils/formatDate';
-import { claimRoutes, ROUTES } from '../../utils/routes';
+import { ROUTES } from '../../utils/routes';
 import styles from './PortalPage.module.css';
 
 function greeting(): string {
@@ -39,7 +35,7 @@ function SectionError({ message }: { message: string }) {
 }
 
 /*
-  The signed-in home. Every block loads on its own, so a problem in one (say, notifications)
+  The signed-in home. Every block loads on its own, so a problem in one (say, the claims count)
   never hides the rest. The role shown here comes from the database, not from sign-up data.
 */
 export function PortalPage() {
@@ -50,15 +46,12 @@ export function PortalPage() {
   const version = useReportDialogs()?.version ?? 0;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const load = useCallback(async (): Promise<Result<DashboardData>> => success(await loadDashboard(userId)), [userId, version]);
-  const [shownNotification, setShownNotification] = useState<NotificationItem | null>(null);
-  const [notificationOpen, setNotificationOpen] = useState(false);
   const { result, reload } = useResource(load);
   const data = result?.ok ? result.data : null;
 
   // Both lists are already newest first, so taking turns shows the latest of each kind.
   const recent = data ? interleave(data.recentFound.ok ? data.recentFound.data : [], data.recentLost.ok ? data.recentLost.data : []).slice(0, 6) : [];
   const username = profile?.username ?? 'there';
-  const unread = data?.notifications.ok ? data.notifications.data.filter((item) => !item.isRead).length : 0;
   const activeClaims = data?.claims.ok
     ? data.claims.data.filter((claim) => ['pending', 'under_review', 'more_info_required', 'approved'].includes(claim.status)).length
     : 0;
@@ -120,12 +113,14 @@ export function PortalPage() {
           <span className={styles.statLabel}>Active claims</span>
           <span className={styles.statNote}>See all your claims</span>
         </Link>
-        <div className={styles.stat}>
-          <Bell aria-hidden="true" />
-          <span className={styles.statValue}>{data?.notifications.ok ? unread : '-'}</span>
-          <span className={styles.statLabel}>Unread notifications</span>
-          <span className={styles.statNote}>{unread === 0 ? 'You are all caught up' : 'See below'}</span>
-        </div>
+        <Link to={ROUTES.saved} className={styles.stat}>
+          <Bookmark aria-hidden="true" />
+          <span className={styles.statValue}>
+            <ArrowRight aria-hidden="true" />
+          </span>
+          <span className={styles.statLabel}>Saved items</span>
+          <span className={styles.statNote}>Items you are keeping an eye on</span>
+        </Link>
       </section>
 
       <section className={styles.section} aria-labelledby="make-report">
@@ -165,72 +160,6 @@ export function PortalPage() {
           <ReportGrid reports={recent} currentUserId={userId} />
         )}
       </section>
-
-      <div className={styles.columns}>
-        <section className={styles.panel} aria-labelledby="claims-heading">
-          <h2 id="claims-heading" className={styles.sectionTitle}>
-            Your claims
-          </h2>
-          {data === null ? (
-            <p className={styles.muted}>Loading</p>
-          ) : !data.claims.ok ? (
-            <SectionError message={data.claims.message} />
-          ) : data.claims.data.length === 0 ? (
-            <p className={styles.muted}>You have not claimed anything. If you see your item in the found list, open it and send a claim.</p>
-          ) : (
-            <ul className={styles.list}>
-              {data.claims.data.map((claim) => (
-                <li key={claim.id}>
-                  <Link to={claimRoutes.detail(claim.id)} className={styles.listItem}>
-                    <div>
-                      <p className={styles.itemTitle}>{claim.reportTitle}</p>
-                      <p className={styles.itemMeta}>{formatTimestamp(claim.createdAt)}</p>
-                    </div>
-                    <Badge tone={CLAIM_STATUS_TONES[claim.status]}>{CLAIM_STATUS_LABELS[claim.status]}</Badge>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className={styles.panel} aria-labelledby="notifications-heading">
-          <h2 id="notifications-heading" className={styles.sectionTitle}>
-            Notifications
-          </h2>
-          {data === null ? (
-            <p className={styles.muted}>Loading</p>
-          ) : !data.notifications.ok ? (
-            <SectionError message={data.notifications.message} />
-          ) : data.notifications.data.length === 0 ? (
-            <p className={styles.muted}>Nothing new. Updates about your reports and claims will show up here.</p>
-          ) : (
-            <ul className={styles.list}>
-              {data.notifications.data.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={styles.listItem}
-                    data-unread={!item.isRead}
-                    onClick={() => {
-                      setShownNotification(item);
-                      setNotificationOpen(true);
-                    }}
-                  >
-                    <div>
-                      <p className={styles.itemTitle}>{item.title}</p>
-                      {item.body ? <p className={styles.itemMeta}>{item.body}</p> : null}
-                      <p className={styles.itemMeta}>{formatTimestamp(item.createdAt)}</p>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      <NotificationDialog item={shownNotification} open={notificationOpen} onClose={() => { setNotificationOpen(false); reload(); }} />
 
       {result !== null && !result.ok ? (
         <div className={styles.stack}>

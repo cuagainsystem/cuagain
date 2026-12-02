@@ -12,3 +12,5 @@ SUPABASE_URL = "https://moplevpqrcphrdvadabh.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_N7fWXn1h-2Ba97qFeEWurA_rrzdVeMd"
 # Web addresses that may call this Worker, separated by commas (no trailing slash).
 ALLOWED_ORIGINS = "http://localhost:5173,https://cuagain.cuagainsystem.workers.dev,https://cuagain.site,https://www.cuagain.site"
+# How far the best category must beat the runner-up before a photo is given a category (0.02 is a starting point).
+CLASSIFY_MIN_MARGIN = "0.02"

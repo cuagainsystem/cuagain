@@ -428,3 +428,24 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+
+.scanHeading {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.photoBlock {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.photoPreview {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-raised-sm);
+}

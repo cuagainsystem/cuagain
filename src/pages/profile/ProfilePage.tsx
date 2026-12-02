@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { Pencil } from 'lucide-react';
+import { AvatarPickerDialog } from '../../components/avatar/AvatarPickerDialog';
+import { Button } from '../../components/common/Button';
 import { FormNotice } from '../../components/common/FormNotice';
 import { UserDot } from '../../components/communication/UserDot';
 import { PageHeading } from '../../components/shell/PageHeading';
@@ -12,6 +16,7 @@ const ROLE_LABELS = { student: 'Student', staff: 'Staff', teacher: 'Teacher', ad
 /** Read-only account details. The ID and email are private: the database only returns your own. */
 export function ProfilePage() {
   const { profile, profileStatus, user } = useAuth();
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
     <div className={styles.page}>
@@ -19,8 +24,13 @@ export function ProfilePage() {
 
       {profile ? (
         <section className={styles.card} aria-label="Account details">
-          <div className={styles.avatar}>
-            <UserDot name={profile.username} />
+          <div className={styles.avatarColumn}>
+            <div className={styles.avatar}>
+              <UserDot name={profile.username} />
+            </div>
+            <Button variant="secondary" size="sm" leadingIcon={Pencil} onClick={() => setPickerOpen(true)}>
+              Change avatar
+            </Button>
           </div>
           <div className={styles.body}>
             <h2 className={styles.name}>{profile.username}</h2>
@@ -60,6 +70,7 @@ export function ProfilePage() {
       ) : (
         <FormNotice tone="error">We could not load your account details. Please refresh the page.</FormNotice>
       )}
+      {pickerOpen ? <AvatarPickerDialog onClose={() => setPickerOpen(false)} /> : null}
     </div>
   );
 }

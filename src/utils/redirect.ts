@@ -15,3 +15,10 @@ export function getSafeRedirectPath(locationState: unknown): string {
 
   return isOnSitePath && !isAuthPage ? from : ROUTES.portal;
 }
+
+/** After signing in: back to the page they wanted, otherwise administrators to the Admin Dashboard and everyone else to the portal. */
+export function getPostLoginPath(locationState: unknown, isAdmin: boolean): string {
+  const wanted = getSafeRedirectPath(locationState);
+  if (wanted !== ROUTES.portal) return wanted;
+  return isAdmin ? ROUTES.admin : ROUTES.portal;
+}

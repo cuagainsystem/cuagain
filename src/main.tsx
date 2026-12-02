@@ -11,6 +11,13 @@ import './styles/base.css';
 
 installGlobalErrorHandlers();
 
+// The service worker keeps built app files and an offline page. It stores nothing about people.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}
+
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('Root element #root was not found in index.html.');
 

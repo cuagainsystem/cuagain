@@ -103,3 +103,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.avatarColumn {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.avatar > span {
+  transform: none;
+  width: 128px;
+  height: 128px;
+}

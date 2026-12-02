@@ -1,15 +1,48 @@
 {
   "name": "CUAgain",
   "short_name": "CUAgain",
-  "description": "Lost Something? Find It Again. The lost-and-found platform for Capitol University.",
-  "start_url": "/",
+  "description": "Lost Something? Find It Again. Sign in to report, find and claim lost items at Capitol University.",
+  "start_url": "/login?source=pwa",
   "scope": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",
   "theme_color": "#B5122A",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/login",
+  "orientation": "any",
+  "categories": [
+    "education",
+    "utilities"
+  ],
+  "lang": "en",
+  "dir": "ltr",
+  "shortcuts": [
+    {
+      "name": "Browse items",
+      "short_name": "Browse",
+      "url": "/reports"
+    },
+    {
+      "name": "Your claims",
+      "short_name": "Claims",
+      "url": "/claims"
+    }
   ]
 }
