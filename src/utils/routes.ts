@@ -5,6 +5,7 @@ export const ROUTES = {
   login: '/login',
   register: '/register',
   verifyEmail: '/verify-email',
+  emailConfirmed: '/email-confirmed',
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   portal: '/portal',

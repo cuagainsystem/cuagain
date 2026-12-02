@@ -80,7 +80,7 @@ export async function registerAccount(input: RegistrationInput): Promise<AuthRes
       email: input.email,
       password: input.password,
       options: {
-        emailRedirectTo: `${window.location.origin}${ROUTES.login}`,
+        emailRedirectTo: `${window.location.origin}${ROUTES.emailConfirmed}`,
         data: {
           username: input.username,
           student_id: input.studentId,
@@ -127,7 +127,7 @@ export async function resendVerificationEmail(email: string): Promise<AuthResult
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,
-      options: { emailRedirectTo: `${window.location.origin}${ROUTES.login}` },
+      options: { emailRedirectTo: `${window.location.origin}${ROUTES.emailConfirmed}` },
     });
     return error ? toFailure(error) : OK;
   } catch {
